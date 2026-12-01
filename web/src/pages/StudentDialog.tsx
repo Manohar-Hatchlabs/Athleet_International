@@ -9,8 +9,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import type { Student, StudentConfig } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { clean, useForm } from '../components/common';
-import { BLOOD_GROUPS, COUNTRY_CODES, useBatchOptions, useCenterOptions } from '../components/options';
+import { Underline, clean, useForm } from '../components/common';
+import { BLOOD_GROUPS, countryCodes, useBatchOptions, useCenterOptions } from '../components/options';
+
+/** Small heading that splits a long form into sections. */
+function FormSection({ title }: { title: string }) {
+  return (
+    <Grid size={12} sx={{ mt: 1 }}>
+      <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{title}</Typography>
+      <Underline width={28} sx={{ mt: 0.5 }} />
+    </Grid>
+  );
+}
 
 const KIT_SIZES = ['YS', 'YM', 'YL', 'S', 'M', 'L', 'XL', 'XXL'];
 const MAX_CONTACTS = 3;
@@ -94,7 +104,7 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>{student ? 'Edit Student' : 'Add Student'}</DialogTitle>
-      <DialogContent dividers>
+      <DialogContent>
         <Stepper activeStep={step} sx={{ mb: 3 }}>
           <Step><StepLabel>Student details</StepLabel></Step>
           <Step><StepLabel>Contacts</StepLabel></Step>
@@ -103,10 +113,11 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {step === 0 ? (
           <Grid container spacing={2}>
+            <FormSection title="Placement" />
             <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl required error={!!f.errors.centerId}>
-                <InputLabel>{centerLabel}</InputLabel>
-                <Select label={centerLabel} value={f.values.centerId}
+                <InputLabel id="student-center-label">{centerLabel}</InputLabel>
+                <Select labelId="student-center-label" label={centerLabel} value={f.values.centerId}
                   onChange={(e) => f.setValues((s) => ({ ...s, centerId: e.target.value, batchIds: [] }))}>
                   {(centers.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
                 </Select>
@@ -114,13 +125,14 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl required error={!!f.errors.batchIds} disabled={!f.values.centerId}>
-                <InputLabel>Batch</InputLabel>
-                <Select multiple label="Batch" value={f.values.batchIds}
+                <InputLabel id="student-batch-label">Batch</InputLabel>
+                <Select multiple labelId="student-batch-label" label="Batch" value={f.values.batchIds}
                   onChange={(e) => f.set('batchIds')(typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value)}>
                   {(batches.data ?? []).map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
                 </Select>
               </FormControl>
             </Grid>
+            <FormSection title="Personal details" />
             <Grid size={{ xs: 12, sm: 6 }}><TextField label="First Name" required {...f.field('firstName')} inputProps={{ maxLength: 60 }} /></Grid>
             <Grid size={{ xs: 12, sm: 6 }}><TextField label="Last Name" {...f.field('lastName')} inputProps={{ maxLength: 60 }} /></Grid>
             <Grid size={{ xs: 12, sm: 6 }}><TextField label="Email Id" type="email" {...f.field('email')} inputProps={{ maxLength: 254 }} /></Grid>
@@ -135,7 +147,7 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
             </Grid>
             <Grid size={{ xs: 4, sm: 2 }}>
               <TextField select label="Code" {...f.field('countryCode')}>
-                {COUNTRY_CODES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                {countryCodes(f.values.countryCode).map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
               </TextField>
             </Grid>
             <Grid size={{ xs: 8, sm: 4 }}>
@@ -163,7 +175,7 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
                   </Grid>
                   <Grid size={{ xs: 4, sm: 2 }}>
                     <TextField select label="Code" value={c.countryCode} onChange={set('countryCode')} error={!!err('countryCode')} helperText={err('countryCode')}>
-                      {COUNTRY_CODES.map((x) => <MenuItem key={x} value={x}>{x}</MenuItem>)}
+                      {countryCodes(c.countryCode).map((x) => <MenuItem key={x} value={x}>{x}</MenuItem>)}
                     </TextField>
                   </Grid>
                   <Grid size={{ xs: 8, sm: 3 }}>
@@ -190,6 +202,7 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
           </Grid>
         ) : (
           <Grid container spacing={2}>
+            <FormSection title="Identity" />
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField label="Unique ID" {...f.field('uniqueId')} inputProps={{ maxLength: 40 }} disabled={uniqueIdAuto}
                 helperText={uniqueIdAuto ? (student?.uniqueId ? 'Generated automatically' : 'Generated on save') : f.errors.uniqueId} />
@@ -200,14 +213,17 @@ export function StudentDialog({ open, student, onClose }: { open: boolean; stude
                 {BLOOD_GROUPS.map((b) => <MenuItem key={b} value={b}>{b}</MenuItem>)}
               </TextField>
             </Grid>
+            <FormSection title="Address" />
             <Grid size={{ xs: 12, sm: 4 }}><TextField label="Country" {...f.field('country')} /></Grid>
             <Grid size={{ xs: 12, sm: 4 }}><TextField label="State" {...f.field('state')} /></Grid>
             <Grid size={{ xs: 12, sm: 4 }}><TextField label="City" {...f.field('city')} /></Grid>
             <Grid size={{ xs: 12, sm: 8 }}><TextField label="Address" {...f.field('address')} inputProps={{ maxLength: 300 }} /></Grid>
             <Grid size={{ xs: 12, sm: 4 }}><TextField label="Pin Code" {...f.field('pinCode')} inputProps={{ maxLength: 12 }} /></Grid>
+            <FormSection title="School" />
             <Grid size={{ xs: 12, sm: 6 }}><TextField label="School Name" {...f.field('schoolName')} /></Grid>
             <Grid size={{ xs: 12, sm: 6 }}><TextField label="School Address" {...f.field('schoolAddress')} /></Grid>
             <Grid size={{ xs: 12, sm: 6 }}><TextField label="Grade" {...f.field('grade')} inputProps={{ maxLength: 20 }} /></Grid>
+            <FormSection title="Sport & health" />
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Dominant Side" {...f.field('dominantSide')}>
                 <MenuItem value="">—</MenuItem><MenuItem value="LEFT">Left</MenuItem><MenuItem value="RIGHT">Right</MenuItem><MenuItem value="BOTH">Both</MenuItem>

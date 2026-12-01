@@ -28,3 +28,6 @@ Thumbs.db
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Local test logins
+*.local.md

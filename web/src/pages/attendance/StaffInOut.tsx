@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Table, TableBody, TableCell,
-  TableHead, TablePagination, TableRow, TextField, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Table, TableBody, TableCell,
+  TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, isStale } from '../../api/client';
 import type { Page, Shift, ShiftDetail } from '../../api/types';
 import { useOrg } from '../../org/OrgContext';
-import { EmptyState, Panel } from '../../components/common';
+import { EmptyState, SquarePagination, StatusPill, TableCard } from '../../components/common';
+import { BRAND } from '../../theme';
 import { Loading } from '../../App';
-import { CenterSelect, addDays, fmtTime, fromLocalInput, today, toLocalInput, useStaffOptions } from './shared';
+import { CenterSelect, addDays, fromLocalInput, today, toLocalInput, useStaffOptions } from './shared';
 
 /** Add a shift for someone who forgot to punch, or correct an existing one. Needs a reason. */
 function ShiftEditDialog({ open, shift, onClose }: { open: boolean; shift?: Shift; onClose: () => void }) {
@@ -66,7 +67,7 @@ function ShiftEditDialog({ open, shift, onClose }: { open: boolean; shift?: Shif
 function ShiftDialog({ id, canCorrect, onClose, onCorrect }: {
   id: string | null; canCorrect: boolean; onClose: () => void; onCorrect: (s: Shift) => void;
 }) {
-  const { orgId } = useOrg();
+  const { orgId, centerLabel, fmtDate, fmtDateTime } = useOrg();
   const q = useQuery({
     queryKey: ['att-shift', orgId, id],
     queryFn: () => api.get<ShiftDetail>(`/orgs/${orgId}/attendance/staff/${id}`),
@@ -81,16 +82,16 @@ function ShiftDialog({ id, canCorrect, onClose, onCorrect }: {
     );
   return (
     <Dialog open={!!id} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{s ? `${s.staffName} · ${s.workDate}` : 'Shift'}</DialogTitle>
+      <DialogTitle>{s ? `${s.staffName} · ${fmtDate(s.workDate)}` : 'Shift'}</DialogTitle>
       <DialogContent>
         {q.isLoading ? <Loading /> : !s ? (q.isError ? <Alert severity="error">{errorMessage(q.error)}</Alert> : null) : (
           <Stack spacing={1} sx={{ mt: 1 }}>
-            {row('In', fmtTime(s.inAt))}
-            {row('Out', fmtTime(s.outAt))}
-            {row('Class', s.centerName)}
+            {row('In', fmtDateTime(s.inAt))}
+            {row('Out', fmtDateTime(s.outAt))}
+            {row(centerLabel, s.centerName)}
             {row('Batch', s.batchName)}
-            {s.inOutsideGeofence && <Chip size="small" color="warning" label="In outside geofence" sx={{ alignSelf: 'flex-start' }} />}
-            {s.outOutsideGeofence && <Chip size="small" color="warning" label="Out outside geofence" sx={{ alignSelf: 'flex-start' }} />}
+            {s.inOutsideGeofence && <Box><StatusPill label="In outside geofence" tone="orange" /></Box>}
+            {s.outOutsideGeofence && <Box><StatusPill label="Out outside geofence" tone="orange" /></Box>}
             {row('In distance (m)', s.inDistanceM)}
             {row('Out distance (m)', s.outDistanceM)}
             {row('Tasks', s.tasks)}
@@ -112,14 +113,14 @@ function ShiftDialog({ id, canCorrect, onClose, onCorrect }: {
 }
 
 export function StaffInOut() {
-  const { orgId, access, can, centerLabel } = useOrg();
+  const { orgId, access, can, centerLabel, fmtDateTime } = useOrg();
   const approver = can('ATTENDANCE_APPROVAL', 'MANAGE');
   const [from, setFrom] = useState(addDays(today(), -6));
   const [to, setTo] = useState(today());
   const [centerId, setCenterId] = useState('');
   const [userId, setUserId] = useState('');
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
+  const size = 10;
   const [openId, setOpenId] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ open: boolean; shift?: Shift }>({ open: false });
   const staff = useStaffOptions(orgId, can('STAFF'));
@@ -134,47 +135,53 @@ export function StaffInOut() {
 
   return (
     <>
-      <Stack direction="row" spacing={2} sx={{ mb: 2 }} useFlexGap flexWrap="wrap" alignItems="center">
-        <TextField type="date" label="From" size="small" value={from} onChange={(e) => reset(setFrom)(e.target.value)} InputLabelProps={{ shrink: true }} />
-        <TextField type="date" label="To" size="small" value={to} onChange={(e) => reset(setTo)(e.target.value)} InputLabelProps={{ shrink: true }} />
-        {!access.centerId && <CenterSelect orgId={orgId} size="small" label={centerLabel} value={centerId} onChange={reset(setCenterId)} />}
-        {can('STAFF') && (
-          <TextField select size="small" label="Staff" value={userId} onChange={(e) => reset(setUserId)(e.target.value)} sx={{ width: 200 }}>
-            <MenuItem value="">All</MenuItem>
-            {(staff.data ?? []).map((s) => <MenuItem key={s.userId} value={s.userId}>{s.firstName} {s.lastName ?? ''}</MenuItem>)}
-          </TextField>
-        )}
-        {approver && <Button variant="contained" onClick={() => setEdit({ open: true })}>Add shift</Button>}
-      </Stack>
       {list.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(list.error)}</Alert>}
-      <Panel>
+      <TableCard
+        toolbarLeft={
+          <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
+            <TextField type="date" label="From" value={from} onChange={(e) => reset(setFrom)(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 160 }} />
+            <TextField type="date" label="To" value={to} onChange={(e) => reset(setTo)(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 160 }} />
+            {!access.centerId && <CenterSelect orgId={orgId} label={centerLabel} value={centerId} onChange={reset(setCenterId)} width={180} />}
+            {can('STAFF') && (
+              <TextField select label="Staff" value={userId} onChange={(e) => reset(setUserId)(e.target.value)} sx={{ width: 200 }}>
+                <MenuItem value="">All</MenuItem>
+                {(staff.data ?? []).map((s) => <MenuItem key={s.userId} value={s.userId}>{s.firstName} {s.lastName ?? ''}</MenuItem>)}
+              </TextField>
+            )}
+          </Stack>
+        }
+        onAdd={approver ? () => setEdit({ open: true }) : undefined}
+        addLabel="Add shift"
+        footer={<SquarePagination page={page} size={size} total={list.data?.total ?? 0} onPage={setPage} />}
+      >
         {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text="No shifts in this period." /> : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell>Staff</TableCell><TableCell>{centerLabel}</TableCell><TableCell>In</TableCell><TableCell>Out</TableCell>
-                <TableCell>Location</TableCell><TableCell>Tasks</TableCell>
-                {device && <><TableCell>Phone</TableCell><TableCell>Device</TableCell></>}
-              </TableRow></TableHead>
-              <TableBody>
-                {list.data.items.map((s) => (
-                  <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => setOpenId(s.id)}>
-                    <TableCell>{s.staffName}{s.corrected && <Chip size="small" label="corrected" sx={{ ml: 1 }} />}</TableCell>
-                    <TableCell>{s.centerName ?? '—'}</TableCell>
-                    <TableCell>{fmtTime(s.inAt)}</TableCell>
-                    <TableCell>{s.outAt ? fmtTime(s.outAt) : <Chip size="small" color="info" label="Open" />}</TableCell>
-                    <TableCell>{(s.inOutsideGeofence || s.outOutsideGeofence) && <Chip size="small" color="warning" label="Outside geofence" />}</TableCell>
-                    <TableCell sx={{ maxWidth: 240 }}>{s.tasks ?? '—'}</TableCell>
-                    {device && <><TableCell>{s.phoneType ?? '—'}</TableCell><TableCell>{s.deviceId ?? '—'}</TableCell></>}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+          <Table>
+            <TableHead><TableRow>
+              <TableCell sx={{ pl: 3 }}>Staff</TableCell><TableCell>{centerLabel}</TableCell><TableCell>In</TableCell><TableCell>Out</TableCell>
+              <TableCell>Location</TableCell><TableCell>Tasks</TableCell>
+              {device && <><TableCell>Phone</TableCell><TableCell>Device</TableCell></>}
+            </TableRow></TableHead>
+            <TableBody>
+              {list.data.items.map((s) => (
+                <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => setOpenId(s.id)}>
+                  <TableCell sx={{ pl: 3 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Box component="span" sx={{ color: BRAND.primary, fontWeight: 500 }}>{s.staffName}</Box>
+                      {s.corrected && <StatusPill label="Corrected" tone="blue" />}
+                    </Stack>
+                  </TableCell>
+                  <TableCell>{s.centerName ?? '-'}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(s.inAt)}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{s.outAt ? fmtDateTime(s.outAt) : <StatusPill label="Open" tone="green" />}</TableCell>
+                  <TableCell>{(s.inOutsideGeofence || s.outOutsideGeofence) ? <StatusPill label="Outside geofence" tone="orange" /> : <Box component="span" sx={{ color: 'text.secondary' }}>On site</Box>}</TableCell>
+                  <TableCell sx={{ maxWidth: 240, color: 'text.secondary' }}>{s.tasks ?? '-'}</TableCell>
+                  {device && <><TableCell>{s.phoneType ?? '-'}</TableCell><TableCell>{s.deviceId ?? '-'}</TableCell></>}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        <TablePagination component="div" count={list.data?.total ?? 0} page={page} rowsPerPage={size} rowsPerPageOptions={[10, 20, 50]}
-          onPageChange={(_, p) => setPage(p)} onRowsPerPageChange={(e) => { setSize(parseInt(e.target.value, 10)); setPage(0); }} />
-      </Panel>
+      </TableCard>
       <ShiftDialog id={openId} canCorrect={approver} onClose={() => setOpenId(null)} onCorrect={(s) => setEdit({ open: true, shift: s })} />
       <ShiftEditDialog open={edit.open} shift={edit.shift} onClose={() => setEdit({ open: false })} />
     </>

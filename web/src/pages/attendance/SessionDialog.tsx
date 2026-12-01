@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableHead,
-  TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell,
+  TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, isStale } from '../../api/client';
@@ -9,12 +9,29 @@ import type { MarkStatus, SessionDetail } from '../../api/types';
 import { useOrg } from '../../org/OrgContext';
 import { Loading } from '../../App';
 import { MarkChip, StatusChip } from './shared';
+import { BRAND } from '../../theme';
+
+/** Present / Absent as two pill buttons (green / red when chosen). */
+function MarkToggle({ value, onChange }: { value?: MarkStatus; onChange: (v: MarkStatus) => void }) {
+  const pill = (v: MarkStatus, label: string, color: string) => {
+    const on = value === v;
+    return (
+      <ButtonBase aria-pressed={on} onClick={() => onChange(v)} sx={{
+        px: 2, height: 32, borderRadius: 999, fontSize: 14, fontWeight: 500, border: `1px solid ${on ? color : BRAND.border}`,
+        bgcolor: on ? color : '#fff', color: on ? '#fff' : BRAND.text,
+      }}>
+        {label}
+      </ButtonBase>
+    );
+  };
+  return <Stack direction="row" spacing={1}>{pill('PRESENT', 'Present', BRAND.green)}{pill('ABSENT', 'Absent', BRAND.red)}</Stack>;
+}
 
 type Marks = Record<string, { status?: MarkStatus; remark: string }>;
 
 /** One batch's session for a date: mark and submit (coach), or review it (approver). */
 export function SessionDialog({ batchId, date, onClose }: { batchId: string | null; date: string; onClose: () => void }) {
-  const { orgId, can } = useOrg();
+  const { orgId, can, fmtDate } = useOrg();
   const qc = useQueryClient();
   const base = `/orgs/${orgId}/attendance`;
   const [marks, setMarks] = useState<Marks>({});
@@ -74,8 +91,11 @@ export function SessionDialog({ batchId, date, onClose }: { batchId: string | nu
 
   return (
     <Dialog open={!!batchId} onClose={close} maxWidth="md" fullWidth>
-      <DialogTitle>
-        {d ? `${d.batchName} · ${d.date}` : 'Attendance'} {d && <StatusChip status={d.status} />}
+      <DialogTitle component="div">
+        <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Box component="span">{d ? `${d.batchName} · ${fmtDate(d.date)}` : 'Attendance'}</Box>
+          {d && <StatusChip status={d.status} />}
+        </Stack>
       </DialogTitle>
       <DialogContent>
         {q.isLoading ? <Loading /> : !d ? (q.isError ? <Alert severity="error">{errorMessage(q.error)}</Alert> : null) : (
@@ -101,17 +121,13 @@ export function SessionDialog({ batchId, date, onClose }: { batchId: string | nu
                         <TableCell>{r.studentNo}</TableCell>
                         <TableCell>{r.studentName}</TableCell>
                         <TableCell>
-                          {canEdit ? (
-                            <ToggleButtonGroup size="small" exclusive value={m?.status ?? null}
-                              onChange={(_, v) => v && setMark(r.studentId, { status: v })}>
-                              <ToggleButton value="PRESENT" color="success">Present</ToggleButton>
-                              <ToggleButton value="ABSENT" color="error">Absent</ToggleButton>
-                            </ToggleButtonGroup>
-                          ) : <MarkChip status={r.status} />}
+                          {canEdit
+                            ? <MarkToggle value={m?.status} onChange={(v) => setMark(r.studentId, { status: v })} />
+                            : <MarkChip status={r.status} />}
                         </TableCell>
                         <TableCell>
                           {canEdit
-                            ? <TextField size="small" value={m?.remark ?? ''} inputProps={{ maxLength: 200 }} onChange={(e) => setMark(r.studentId, { remark: e.target.value })} />
+                            ? <TextField size="small" value={m?.remark ?? ''} inputProps={{ maxLength: 200, 'aria-label': `Remark for ${r.studentName}` }} onChange={(e) => setMark(r.studentId, { remark: e.target.value })} />
                             : r.remark}
                         </TableCell>
                       </TableRow>

@@ -29,11 +29,12 @@ public interface BatchRepository extends JpaRepository<Batch, UUID> {
 
     boolean existsByCenterIdAndNameIgnoreCaseAndIdNot(UUID centerId, String name, UUID id);
 
-    /** Active batches of the given centers that train on {@code day} and are running on {@code date}. */
+    /** Active batches of the given active centers that train on {@code day} and are running on {@code date}. */
     @EntityGraph(attributePaths = {"slots", "coachUserIds"})
     @Query("""
             select distinct b from Batch b join b.slots sl
             where b.centerId in :centerIds and b.status = com.athleet.academy.center.domain.ActiveStatus.ACTIVE
+              and exists (select c.id from Center c where c.id = b.centerId and c.status = com.athleet.academy.center.domain.ActiveStatus.ACTIVE)
               and sl.dayOfWeek = :day
               and (b.startDate is null or b.startDate <= :date) and (b.endDate is null or b.endDate >= :date)
             order by b.name

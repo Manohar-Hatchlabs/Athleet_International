@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableHead,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -9,10 +9,20 @@ import type { StudentMonth, StudentSummary } from '../../api/types';
 import { useOrg } from '../../org/OrgContext';
 import { Loading } from '../../App';
 import { MarkChip, StatusChip, today } from './shared';
+import { BRAND } from '../../theme';
+
+function Stat({ label, value, color }: { label: string; value: number | string; color: string }) {
+  return (
+    <Box sx={{ flex: 1, p: 2, borderRadius: 2, bgcolor: `${color}12`, border: `1px solid ${color}33` }}>
+      <Typography sx={{ fontSize: 24, fontWeight: 700, color, lineHeight: 1.2 }}>{value}</Typography>
+      <Typography variant="body2" color="text.secondary">{label}</Typography>
+    </Box>
+  );
+}
 
 /** One student's attendance for a month: summary and the day list. Used by the dialog and the profile's Attendance tab. */
 export function StudentMonthPanel({ studentId }: { studentId: string }) {
-  const { orgId } = useOrg();
+  const { orgId, fmtDate } = useOrg();
   const [month, setMonth] = useState(today().slice(0, 7));
   const q = useQuery({
     queryKey: ['att-student-month', orgId, studentId, month],
@@ -25,10 +35,10 @@ export function StudentMonthPanel({ studentId }: { studentId: string }) {
       <TextField type="month" label="Month" value={month} onChange={(e) => setMonth(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 200 }} />
       {q.isLoading ? <Loading /> : !d ? (q.isError ? <Alert severity="error">{errorMessage(q.error)}</Alert> : null) : (
         <>
-          <Stack direction="row" spacing={1}>
-            <Chip color="success" label={`Present ${d.present}`} />
-            <Chip color="error" label={`Absent ${d.absent}`} />
-            <Chip label={`${d.percent}%`} />
+          <Stack direction="row" spacing={2}>
+            <Stat label="Present" value={d.present} color={BRAND.green} />
+            <Stat label="Absent" value={d.absent} color={BRAND.red} />
+            <Stat label="Attendance" value={`${d.percent}%`} color={BRAND.primary} />
           </Stack>
           {!d.days.length ? <Typography color="text.secondary">No attendance recorded this month.</Typography> : (
             <Table size="small">
@@ -36,7 +46,7 @@ export function StudentMonthPanel({ studentId }: { studentId: string }) {
               <TableBody>
                 {d.days.map((x, i) => (
                   <TableRow key={`${x.date}-${i}`}>
-                    <TableCell>{x.date}</TableCell>
+                    <TableCell>{fmtDate(x.date)}</TableCell>
                     <TableCell>{x.batchName}</TableCell>
                     <TableCell><MarkChip status={x.status} /></TableCell>
                     <TableCell><StatusChip status={x.sessionStatus} /></TableCell>

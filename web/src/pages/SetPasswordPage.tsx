@@ -48,7 +48,7 @@ export function SetPasswordPage() {
               onChange={(e) => setPassword(e.target.value)} helperText="At least 8 characters, with a letter and a number" />
             <TextField label="Confirm password" type="password" autoComplete="new-password" value={confirm}
               onChange={(e) => setConfirm(e.target.value)} />
-            <Button type="submit" variant="contained">Save password</Button>
+            <Button type="submit" variant="contained" size="large">Save password</Button>
           </Stack>
         </form>
       )}

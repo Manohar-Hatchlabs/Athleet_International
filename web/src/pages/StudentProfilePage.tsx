@@ -1,20 +1,26 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Alert, Box, Button, Chip, Grid2 as Grid, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, Typography,
+  Alert, Avatar, Box, Button, Chip, Grid2 as Grid, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import EditIcon from '@mui/icons-material/Edit';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
+import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { api, errorMessage } from '../api/client';
-import type { Student, StudentProfile } from '../api/types';
+import type { Student, StudentProfile, StudentStatus } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { EmptyState, PageHeader, Panel } from '../components/common';
+import {
+  EmptyState, HeaderButton, KeyValueList, PageHeader, Panel, SectionCard, Segmented, StatusPill, TableCard, TypeChip, type Tone,
+} from '../components/common';
 import { Loading } from '../App';
 import { StudentDialog } from './StudentDialog';
+import { byWeekday } from '../components/options';
 import { StudentMonthPanel } from './attendance/StudentMonthDialog';
 import { StudentHistory, StudentInjuries, TagsDialog } from './StudentRecords';
 import { IdCardDialog } from './StudentIdCard';
+import { BRAND } from '../theme';
 
 const TABS = ['DETAILS', 'CONTACTS', 'TRAINING', 'ATTENDANCE', 'INJURIES', 'HISTORY'] as const;
 type ProfileTab = (typeof TABS)[number];
@@ -22,38 +28,52 @@ type ProfileTab = (typeof TABS)[number];
 const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 const phone = (code?: string, mobile?: string) => (mobile ? `${code ?? ''} ${mobile}`.trim() : undefined);
 
-function Field({ label, value }: { label: string; value?: ReactNode }) {
-  return (
-    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography sx={{ wordBreak: 'break-word' }}>{value || '—'}</Typography>
-    </Grid>
-  );
-}
+export const STATUS_TONE: Record<StudentStatus, Tone> = { ACTIVE: 'green', SUBMITTED: 'blue', INACTIVE: 'grey', DEREGISTERED: 'red' };
 
 function Details({ s, centerLabel }: { s: Student; centerLabel: string }) {
-  const place = [s.city, s.state, s.country].filter(Boolean).join(', ');
+  const { fmtDate } = useOrg();
   return (
-    <Grid container spacing={2} sx={{ p: 2 }}>
-      <Field label="Student ID" value={s.studentNo} />
-      <Field label={centerLabel} value={s.center.name} />
-      <Field label="Batch" value={s.batches.map((b) => b.name).join(', ')} />
-      <Field label="Gender" value={titleCase(s.gender)} />
-      <Field label="Date of Birth" value={s.dateOfBirth} />
-      <Field label="Age" value={s.age} />
-      <Field label="Unique ID" value={s.uniqueId} />
-      <Field label="Blood Group" value={s.bloodGroup} />
-      <Field label="Dominant Side" value={s.dominantSide && titleCase(s.dominantSide)} />
-      <Field label="Kit Size" value={s.kitSize} />
-      <Field label="Address" value={s.address} />
-      <Field label="City / State / Country" value={place} />
-      <Field label="Pin Code" value={s.pinCode} />
-      <Field label="School Name" value={s.schoolName} />
-      <Field label="School Address" value={s.schoolAddress} />
-      <Field label="Grade" value={s.grade} />
+    <Grid container spacing={3}>
+      <Grid size={{ xs: 12, md: 6 }}>
+        <SectionCard title="Personal Details">
+          <KeyValueList rows={[
+            { label: 'Student ID', value: s.studentNo },
+            { label: 'Unique ID', value: s.uniqueId },
+            { label: 'Gender', value: titleCase(s.gender) },
+            { label: 'Date of Birth', value: fmtDate(s.dateOfBirth) },
+            { label: 'Age', value: s.age != null ? `${s.age} Years` : undefined },
+            { label: 'Blood Group', value: s.bloodGroup },
+            { label: 'Dominant Side', value: s.dominantSide && titleCase(s.dominantSide) },
+            { label: 'Kit Size', value: s.kitSize },
+          ]} />
+        </SectionCard>
+      </Grid>
+      <Grid size={{ xs: 12, md: 6 }}>
+        <Stack spacing={3} sx={{ height: '100%' }}>
+          <SectionCard title="Academy" sx={{ height: 'auto' }}>
+            <KeyValueList rows={[
+              { label: centerLabel, value: s.center.name },
+              { label: 'Batch', value: s.batches.map((b) => b.name).join(', ') },
+            ]} />
+          </SectionCard>
+          <SectionCard title="Address & School" sx={{ height: 'auto', flexGrow: 1 }}>
+            <KeyValueList rows={[
+              { label: 'Address', value: s.address },
+              { label: 'City / State / Country', value: [s.city, s.state, s.country].filter(Boolean).join(', ') },
+              { label: 'Pin Code', value: s.pinCode },
+              { label: 'School Name', value: s.schoolName },
+              { label: 'School Address', value: s.schoolAddress },
+              { label: 'Grade', value: s.grade },
+            ]} />
+          </SectionCard>
+        </Stack>
+      </Grid>
       <Grid size={12}>
-        <Typography variant="caption" color="text.secondary">Medical Condition</Typography>
-        <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{s.medicalCondition || '—'}</Typography>
+        <SectionCard title="Medical Condition">
+          <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: s.medicalCondition ? 'text.primary' : 'text.secondary' }}>
+            {s.medicalCondition || 'None recorded.'}
+          </Typography>
+        </SectionCard>
       </Grid>
     </Grid>
   );
@@ -61,50 +81,56 @@ function Details({ s, centerLabel }: { s: Student; centerLabel: string }) {
 
 function Contacts({ s }: { s: Student }) {
   return (
-    <Box sx={{ overflowX: 'auto' }}>
-      <Table size="small">
+    <TableCard toolbarLeft={<Typography sx={{ fontSize: 18, fontWeight: 700 }}>Contacts</Typography>}>
+      <Table>
         <TableHead>
-          <TableRow><TableCell>Contact</TableCell><TableCell>Relationship</TableCell><TableCell>Mobile</TableCell><TableCell>Email</TableCell></TableRow>
+          <TableRow><TableCell sx={{ pl: 3 }}>Contact</TableCell><TableCell>Relationship</TableCell><TableCell>Mobile</TableCell><TableCell>Email</TableCell></TableRow>
         </TableHead>
         <TableBody>
           <TableRow>
-            <TableCell>{s.firstName} {s.lastName ?? ''} <Chip size="small" label="Primary" sx={{ ml: 1 }} /></TableCell>
+            <TableCell sx={{ pl: 3 }}>
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <span>{s.firstName} {s.lastName ?? ''}</span>
+                <TypeChip label="Primary" tone="blue" />
+              </Stack>
+            </TableCell>
             <TableCell>Self</TableCell>
-            <TableCell>{phone(s.countryCode, s.mobile) ?? '—'}</TableCell>
-            <TableCell sx={{ wordBreak: 'break-all' }}>{s.email ?? '—'}</TableCell>
+            <TableCell>{phone(s.countryCode, s.mobile) ?? '-'}</TableCell>
+            <TableCell sx={{ wordBreak: 'break-all' }}>{s.email ?? '-'}</TableCell>
           </TableRow>
           {s.contacts.map((c, i) => (
             <TableRow key={i}>
-              <TableCell>{c.name}</TableCell>
-              <TableCell>{c.relationship ?? '—'}</TableCell>
+              <TableCell sx={{ pl: 3 }}>{c.name}</TableCell>
+              <TableCell>{c.relationship ?? '-'}</TableCell>
               <TableCell>{phone(c.countryCode, c.mobile)}</TableCell>
-              <TableCell sx={{ wordBreak: 'break-all' }}>{c.email ?? '—'}</TableCell>
+              <TableCell sx={{ wordBreak: 'break-all' }}>{c.email ?? '-'}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
       {!s.contacts.length && <EmptyState text="No secondary contacts added." />}
-    </Box>
+    </TableCard>
   );
 }
 
 function Training({ days }: { days: StudentProfile['trainingDays'] }) {
-  if (!days.length) return <EmptyState text="No training days scheduled for this student's batches." />;
   return (
-    <Box sx={{ overflowX: 'auto' }}>
-      <Table size="small">
-        <TableHead><TableRow><TableCell>Day</TableCell><TableCell>Timing</TableCell><TableCell>Batch</TableCell></TableRow></TableHead>
-        <TableBody>
-          {days.map((d, i) => (
-            <TableRow key={`${d.batch.id}-${d.day}-${i}`}>
-              <TableCell>{titleCase(d.day)}</TableCell>
-              <TableCell>{d.startTime.slice(0, 5)} to {d.endTime.slice(0, 5)}</TableCell>
-              <TableCell>{d.batch.name}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Box>
+    <TableCard toolbarLeft={<Typography sx={{ fontSize: 18, fontWeight: 700 }}>Training Schedule</Typography>}>
+      {!days.length ? <EmptyState text="No training days scheduled for this student's batches." /> : (
+        <Table>
+          <TableHead><TableRow><TableCell sx={{ pl: 3 }}>Day</TableCell><TableCell>Timing</TableCell><TableCell>Batch</TableCell></TableRow></TableHead>
+          <TableBody>
+            {byWeekday(days, (d) => d.day).map((d, i) => (
+              <TableRow key={`${d.batch.id}-${d.day}-${i}`} hover>
+                <TableCell sx={{ pl: 3 }}>{titleCase(d.day)}</TableCell>
+                <TableCell>{d.startTime.slice(0, 5)} – {d.endTime.slice(0, 5)}</TableCell>
+                <TableCell sx={{ color: BRAND.primary }}>{d.batch.name}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </TableCard>
   );
 }
 
@@ -124,16 +150,16 @@ export function StudentProfilePage() {
     queryFn: () => api.get<StudentProfile>(`/orgs/${orgId}/students/${studentId}/profile`),
     retry: false,
   });
-  const base = `/org/${orgId}/students`;
   const back = (
-    <Button component={RouterLink} to={base} startIcon={<ArrowBackIcon />}>Students</Button>
+    <Button component={RouterLink} to={`/org/${orgId}/students`} startIcon={<ArrowBackIcon />} sx={{ mb: 2 }}>Students</Button>
   );
 
   if (q.isLoading) return <Loading />;
   if (q.isError || !q.data) {
     return (
       <>
-        <PageHeader title="Student" actions={back} />
+        {back}
+        <PageHeader title="Student" />
         <Alert severity="error">{errorMessage(q.error)}</Alert>
       </>
     );
@@ -142,36 +168,50 @@ export function StudentProfilePage() {
   const tabs = TABS.filter((t) => t !== 'ATTENDANCE' || can('ATTENDANCE'));
   const tab: ProfileTab = wanted && tabs.includes(wanted) ? wanted : 'DETAILS';
   const editable = manage && s.status !== 'DEREGISTERED';
+  const name = `${s.firstName} ${s.lastName ?? ''}`.trim();
 
   return (
     <>
-      <PageHeader
-        title={`${s.firstName} ${s.lastName ?? ''}`.trim()}
-        actions={<>
-          {back}
-          <Button onClick={() => setCard(true)}>ID Card</Button>
-          {editable && (
-            <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditing(true)}>Edit</Button>
-          )}
-        </>}
-      />
-      <Stack direction="row" spacing={1} sx={{ mb: 2 }} alignItems="center" flexWrap="wrap" useFlexGap>
-        <Chip label={`ID ${s.studentNo}`} />
-        <Chip label={titleCase(s.status)} color={s.status === 'ACTIVE' ? 'success' : 'default'} />
-        {s.tags.map((t) => <Chip key={t} variant="outlined" label={t} />)}
-        {editable && <Button size="small" onClick={() => setTagging(true)}>{s.tags.length ? 'Edit tags' : 'Add tags'}</Button>}
-      </Stack>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" sx={{ mb: 2 }}>
-        {tabs.map((t) => <Tab key={t} value={t} label={titleCase(t)} />)}
-      </Tabs>
-      <Panel>
-        {tab === 'DETAILS' && <Details s={s} centerLabel={centerLabel} />}
-        {tab === 'CONTACTS' && <Contacts s={s} />}
-        {tab === 'TRAINING' && <Training days={trainingDays} />}
-        {tab === 'ATTENDANCE' && <Box sx={{ p: 2 }}><StudentMonthPanel studentId={s.id} /></Box>}
-        {tab === 'INJURIES' && <StudentInjuries studentId={s.id} manage={editable} />}
-        {tab === 'HISTORY' && <StudentHistory studentId={s.id} />}
+      {back}
+      <PageHeader title="Student Profile" subtitle="Details, contacts, training, attendance and records" />
+      <Panel sx={{ p: 3, mb: 3 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} alignItems={{ md: 'center' }}>
+          <Avatar sx={{ width: 80, height: 80, fontSize: 32, fontWeight: 700, bgcolor: BRAND.primary }}>{s.firstName[0]?.toUpperCase()}</Avatar>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+              <Typography sx={{ fontSize: 24, fontWeight: 700 }}>{name}</Typography>
+              <StatusPill label={titleCase(s.status)} tone={STATUS_TONE[s.status]} />
+            </Stack>
+            <Typography sx={{ color: BRAND.primary, mt: 0.5 }}>
+              ID {s.studentNo} · {s.center.name}{s.batches.length ? ` · ${s.batches.map((b) => b.name).join(', ')}` : ''}
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} alignItems="center" flexWrap="wrap" useFlexGap>
+              {s.tags.map((t) => <Chip key={t} size="small" label={t} sx={{ bgcolor: '#FFF1E2', color: BRAND.orange }} />)}
+              {editable && (
+                <Button size="small" startIcon={<LocalOfferOutlinedIcon />} onClick={() => setTagging(true)}>
+                  {s.tags.length ? 'Edit tags' : 'Add tags'}
+                </Button>
+              )}
+            </Stack>
+          </Box>
+          <Stack direction="row" spacing={1.5}>
+            <HeaderButton icon={<BadgeOutlinedIcon />} onClick={() => setCard(true)}>ID Card</HeaderButton>
+            {editable && <Button variant="contained" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(true)}>Edit</Button>}
+          </Stack>
+        </Stack>
       </Panel>
+
+      <Box sx={{ mb: 3, overflowX: 'auto' }}>
+        <Segmented value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t, label: titleCase(t) }))} />
+      </Box>
+
+      {tab === 'DETAILS' && <Details s={s} centerLabel={centerLabel} />}
+      {tab === 'CONTACTS' && <Contacts s={s} />}
+      {tab === 'TRAINING' && <Training days={trainingDays} />}
+      {tab === 'ATTENDANCE' && <SectionCard title="Attendance"><StudentMonthPanel studentId={s.id} /></SectionCard>}
+      {tab === 'INJURIES' && <StudentInjuries studentId={s.id} manage={editable} />}
+      {tab === 'HISTORY' && <StudentHistory studentId={s.id} />}
+
       <IdCardDialog student={card ? s : null} onClose={() => setCard(false)} />
       {manage && <StudentDialog open={editing} student={s} onClose={() => setEditing(false)} />}
       {manage && <TagsDialog student={tagging ? s : null} onClose={() => setTagging(false)} />}

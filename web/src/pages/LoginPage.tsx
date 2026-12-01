@@ -42,7 +42,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Sign in to your academy">
+    <AuthLayout title={step === 1 ? 'Sign in to your academy' : 'Enter your password'}>
       <form onSubmit={submit} noValidate>
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
@@ -69,7 +69,7 @@ export function LoginPage() {
             />
           )}
           <Button type="submit" variant="contained" size="large" disabled={busy}>
-            {step === 1 ? 'Submit' : 'Sign in'}
+            {step === 1 ? 'Continue' : 'Sign in'}
           </Button>
           {step === 2 && (
             <Stack direction="row" justifyContent="space-between">

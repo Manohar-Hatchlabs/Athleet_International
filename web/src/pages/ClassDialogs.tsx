@@ -4,19 +4,21 @@ import {
   IconButton, InputLabel, Link, ListItemText, MenuItem, OutlinedInput, Select, Stack, Table, TableBody, TableCell,
   TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import AddIcon from '@mui/icons-material/Add';
+import { BRAND } from '../theme';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import type { Batch, Center, DayOfWeek, Page, Staff } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { ConfirmDialog, clean, useForm } from '../components/common';
-import { COUNTRY_CODES } from '../components/options';
+import { ConfirmDialog, CountPill, EmptyState, StatusPill, clean, useForm } from '../components/common';
+import { byWeekday, countryCodes } from '../components/options';
 
 const CENTER_EMPTY = {
   name: '', code: '', contactName: '', contactCountryCode: '+91', contactPhone: '', contactEmail: '', sport: '',
   facilityType: '', facilityCount: '', status: 'ACTIVE', country: '', state: '', city: '', address1: '', address2: '',
-  zipcode: '', latitude: '', longitude: '',
+  zipcode: '', latitude: '', longitude: '', geofenceRadiusM: '200',
 };
 
 export function ClassDialog({ open, center, onClose }: { open: boolean; center?: Center; onClose: () => void }) {
@@ -42,7 +44,7 @@ export function ClassDialog({ open, center, onClose }: { open: boolean; center?:
   const save = useMutation({
     mutationFn: () => {
       const v = clean(f.values);
-      const body = { ...v, facilityCount: num(f.values.facilityCount), latitude: num(f.values.latitude), longitude: num(f.values.longitude) };
+      const body = { ...v, facilityCount: num(f.values.facilityCount), latitude: num(f.values.latitude), longitude: num(f.values.longitude), geofenceRadiusM: num(f.values.geofenceRadiusM) };
       return center ? api.put(`/orgs/${orgId}/centers/${center.id}`, body) : api.post(`/orgs/${orgId}/centers`, body);
     },
     onSuccess: () => {
@@ -66,7 +68,7 @@ export function ClassDialog({ open, center, onClose }: { open: boolean; center?:
           <Grid size={{ xs: 12, sm: 6 }}><TextField label="Point Contact Name" {...f.field('contactName')} /></Grid>
           <Grid size={{ xs: 4, sm: 2 }}>
             <TextField select label="Code" {...f.field('contactCountryCode')}>
-              {COUNTRY_CODES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+              {countryCodes(f.values.contactCountryCode).map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
             </TextField>
           </Grid>
           <Grid size={{ xs: 8, sm: 4 }}><TextField label="Point Contact Number" {...f.field('contactPhone')} inputProps={{ inputMode: 'numeric', maxLength: 15 }} /></Grid>
@@ -87,7 +89,11 @@ export function ClassDialog({ open, center, onClose }: { open: boolean; center?:
           <Grid size={{ xs: 12, sm: 4 }}><TextField label="Zipcode" {...f.field('zipcode')} /></Grid>
           <Grid size={{ xs: 6, sm: 4 }}><TextField label="Latitude" {...f.field('latitude')} /></Grid>
           <Grid size={{ xs: 6, sm: 4 }}><TextField label="Longitude" {...f.field('longitude')} /></Grid>
-          <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <TextField label="Geofence radius (m)" type="number" {...f.field('geofenceRadiusM')} inputProps={{ min: 20, max: 5000 }}
+              helperText={f.errors.geofenceRadiusM ?? 'Staff punches farther away are flagged (20-5000 m)'} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 8 }} sx={{ display: 'flex', alignItems: 'center' }}>
             {mapUrl ? <Link href={mapUrl} target="_blank" rel="noopener noreferrer">View In Map</Link>
               : <Typography variant="body2" color="text.secondary">Enter latitude/longitude to view in map</Typography>}
           </Grid>
@@ -164,7 +170,10 @@ export function BatchDialog({ open, centerId, batch, onClose }: { open: boolean;
     onError: (e) => { setErrors(fieldErrors(e)); setError(errorMessage(e)); },
   });
 
-  const coaches = (staff.data?.items ?? []).filter((s) => s.status === 'ACTIVE');
+  // Same rule as the server: head-office staff, or staff assigned to this class. Coaches already on the batch stay listed
+  // so they can be removed.
+  const coaches = (staff.data?.items ?? []).filter((s) => s.status === 'ACTIVE'
+    && (!s.centerId || s.centerId === centerId || v.coachUserIds.includes(s.userId)));
   const valid = v.name.trim() && Number(v.capacity) > 0;
 
   return (
@@ -205,8 +214,8 @@ export function BatchDialog({ open, centerId, batch, onClose }: { open: boolean;
           )}
           <Grid size={12}>
             <FormControl>
-              <InputLabel>Coach(s)</InputLabel>
-              <Select multiple value={v.coachUserIds} input={<OutlinedInput label="Coach(s)" />}
+              <InputLabel id="batch-coaches-label">Coach(s)</InputLabel>
+              <Select multiple labelId="batch-coaches-label" value={v.coachUserIds} input={<OutlinedInput label="Coach(s)" />}
                 onChange={(e) => setV({ ...v, coachUserIds: typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value })}
                 renderValue={(ids) => (
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -269,38 +278,45 @@ export function BatchesDialog({ center, onClose }: { center: { id: string; name:
   return (
     <Dialog open={!!center} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>Batches · {center?.name}</DialogTitle>
-      <DialogContent dividers>
+      <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
-        <Box sx={{ overflowX: 'auto' }}>
+        <Box sx={{ overflowX: 'auto', border: `1px solid ${BRAND.border}`, borderRadius: 2 }}>
           <Table size="small">
             <TableHead><TableRow>
-              <TableCell>Batch Name</TableCell><TableCell>Training Days</TableCell><TableCell>Coach(s)</TableCell>
-              <TableCell align="right">Student</TableCell><TableCell align="right">Capacity</TableCell><TableCell>Status</TableCell><TableCell />
+              <TableCell sx={{ pl: 2 }}>Batch Name</TableCell><TableCell>Training Days</TableCell><TableCell>Coach(s)</TableCell>
+              <TableCell align="center">Students</TableCell><TableCell align="center">Capacity</TableCell><TableCell align="center">Status</TableCell>
+              {manage && <TableCell align="center">Actions</TableCell>}
             </TableRow></TableHead>
             <TableBody>
               {(list.data ?? []).map((b) => (
-                <TableRow key={b.id}>
-                  <TableCell>{b.name}</TableCell>
-                  <TableCell>{b.slots.map((s) => `${titleCase(s.dayOfWeek).slice(0, 3)} ${s.startTime.slice(0, 5)}–${s.endTime.slice(0, 5)}`).join(', ') || '—'}</TableCell>
-                  <TableCell>{b.coaches.map((c) => c.name).join(', ') || '—'}</TableCell>
-                  <TableCell align="right">{b.students}</TableCell>
-                  <TableCell align="right">{b.capacity}</TableCell>
-                  <TableCell>{titleCase(b.status)}</TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                    {manage && <>
-                      <IconButton size="small" aria-label="Edit batch" onClick={() => setEdit({ open: true, batch: b })}><EditIcon fontSize="small" /></IconButton>
-                      <IconButton size="small" aria-label="Delete batch" onClick={() => setDel(b)}><DeleteIcon fontSize="small" /></IconButton>
-                    </>}
+                <TableRow key={b.id} hover>
+                  <TableCell sx={{ pl: 2, fontWeight: 500 }}>{b.name}</TableCell>
+                  <TableCell sx={{ color: 'text.secondary' }}>
+                    {byWeekday(b.slots, (s) => s.dayOfWeek).map((s) => `${titleCase(s.dayOfWeek).slice(0, 3)} ${s.startTime.slice(0, 5)}–${s.endTime.slice(0, 5)}`).join(', ') || '-'}
                   </TableCell>
+                  <TableCell sx={{ color: BRAND.primary }}>{b.coaches.map((c) => c.name).join(', ') || '-'}</TableCell>
+                  <TableCell align="center"><CountPill value={b.students} color="pink" /></TableCell>
+                  <TableCell align="center">{b.capacity}</TableCell>
+                  <TableCell align="center"><StatusPill label={titleCase(b.status)} tone={b.status === 'ACTIVE' ? 'green' : 'grey'} /></TableCell>
+                  {manage && (
+                    <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                      <IconButton size="small" aria-label={`Edit ${b.name}`} onClick={() => setEdit({ open: true, batch: b })} sx={{ color: BRAND.primary }}>
+                        <EditOutlinedIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton size="small" aria-label={`Delete ${b.name}`} onClick={() => setDel(b)} sx={{ color: BRAND.red, ml: 0.5 }}>
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
-              {list.data?.length === 0 && <TableRow><TableCell colSpan={7} align="center">No batches yet.</TableCell></TableRow>}
             </TableBody>
           </Table>
+          {list.data?.length === 0 && <EmptyState text="No batches yet." />}
         </Box>
       </DialogContent>
       <DialogActions>
-        {manage && <Button onClick={() => setEdit({ open: true })}>Add Batch</Button>}
+        {manage && <Button startIcon={<AddIcon />} onClick={() => setEdit({ open: true })}>Add Batch</Button>}
         <Button variant="contained" onClick={onClose}>Close</Button>
       </DialogActions>
       {center && <BatchDialog open={edit.open} centerId={center.id} batch={edit.batch} onClose={() => setEdit({ open: false })} />}

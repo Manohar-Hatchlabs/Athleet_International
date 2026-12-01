@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Stack, Table,
-  TableBody, TableCell, TableHead, TableRow, TextField,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Stack, Table,
+  TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import EditIcon from '@mui/icons-material/Edit';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import type { HistoryEvent, HistoryEventType, Injury, InjurySeverity } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { ConfirmDialog, EmptyState, clean, useForm } from '../components/common';
+import { ConfirmDialog, EmptyState, SectionCard, StatusPill, TableCard, clean, useForm } from '../components/common';
 import { Loading } from '../App';
+import { BRAND } from '../theme';
 
 const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
@@ -98,11 +98,12 @@ function InjuryDialog({ open, studentId, injury, onClose }: { open: boolean; stu
   );
 }
 
-const SEVERITY_COLOR = { MINOR: 'default', MODERATE: 'warning', SEVERE: 'error' } as const;
+
+const SEVERITY_TONE = { MINOR: 'green', MODERATE: 'orange', SEVERE: 'red' } as const;
 
 /** Injuries tab: a table, with add / edit / delete for users who can manage students. */
 export function StudentInjuries({ studentId, manage }: { studentId: string; manage: boolean }) {
-  const { orgId } = useOrg();
+  const { orgId, fmtDate } = useOrg();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<{ open: boolean; injury?: Injury }>({ open: false });
   const [del, setDel] = useState<Injury | null>(null);
@@ -118,45 +119,46 @@ export function StudentInjuries({ studentId, manage }: { studentId: string; mana
   if (q.isError) return <Alert severity="error" sx={{ m: 2 }}>{errorMessage(q.error)}</Alert>;
   const rows = q.data ?? [];
   return (
-    <Box>
-      {manage && (
-        <Box sx={{ p: 2, pb: 0 }}>
-          <Button startIcon={<AddIcon />} onClick={() => setDialog({ open: true })}>Add Injury</Button>
-        </Box>
-      )}
+    <TableCard
+      toolbarLeft={<Typography sx={{ fontSize: 18, fontWeight: 700 }}>Injury Log</Typography>}
+      onAdd={manage ? () => setDialog({ open: true }) : undefined}
+      addLabel="Add Injury"
+    >
       {!rows.length ? <EmptyState text="No injuries logged." /> : (
-        <Box sx={{ overflowX: 'auto' }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Date</TableCell><TableCell>Body Part</TableCell><TableCell>Severity</TableCell>
-                <TableCell>Recovered On</TableCell><TableCell>Description</TableCell>{manage && <TableCell align="right">Actions</TableCell>}
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ pl: 3 }}>Date</TableCell><TableCell>Body Part</TableCell><TableCell align="center">Severity</TableCell>
+              <TableCell>Recovered On</TableCell><TableCell>Description</TableCell>{manage && <TableCell align="center">Actions</TableCell>}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((i) => (
+              <TableRow key={i.id} hover>
+                <TableCell sx={{ pl: 3, whiteSpace: 'nowrap' }}>{fmtDate(i.injuryDate)}</TableCell>
+                <TableCell>{i.bodyPart}</TableCell>
+                <TableCell align="center"><StatusPill label={titleCase(i.severity)} tone={SEVERITY_TONE[i.severity]} /></TableCell>
+                <TableCell>{i.recoveredOn ? fmtDate(i.recoveredOn) : <Box component="span" sx={{ color: BRAND.orange, fontWeight: 500 }}>Still injured</Box>}</TableCell>
+                <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'text.secondary' }}>{i.description ?? '-'}</TableCell>
+                {manage && (
+                  <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                    <IconButton size="small" aria-label="Edit injury" onClick={() => setDialog({ open: true, injury: i })} sx={{ color: BRAND.primary }}>
+                      <EditOutlinedIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton size="small" aria-label="Delete injury" onClick={() => setDel(i)} sx={{ color: BRAND.red, ml: 1 }}>
+                      <DeleteOutlineIcon fontSize="small" />
+                    </IconButton>
+                  </TableCell>
+                )}
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((i) => (
-                <TableRow key={i.id}>
-                  <TableCell>{i.injuryDate}</TableCell>
-                  <TableCell>{i.bodyPart}</TableCell>
-                  <TableCell><Chip size="small" color={SEVERITY_COLOR[i.severity]} label={titleCase(i.severity)} /></TableCell>
-                  <TableCell>{i.recoveredOn ?? 'Still injured'}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{i.description ?? '—'}</TableCell>
-                  {manage && (
-                    <TableCell align="right">
-                      <IconButton size="small" aria-label="Edit injury" onClick={() => setDialog({ open: true, injury: i })}><EditIcon fontSize="small" /></IconButton>
-                      <IconButton size="small" aria-label="Delete injury" onClick={() => setDel(i)}><DeleteOutlineIcon fontSize="small" /></IconButton>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Box>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {manage && <InjuryDialog open={dialog.open} studentId={studentId} injury={dialog.injury} onClose={() => setDialog({ open: false })} />}
       <ConfirmDialog open={!!del} title="Delete injury" danger confirmLabel="Delete" text="Delete this injury entry? This cannot be undone."
         onClose={() => setDel(null)} onConfirm={() => del && remove.mutateAsync(del)} />
-    </Box>
+    </TableCard>
   );
 }
 
@@ -165,39 +167,49 @@ const EVENT_LABEL: Record<HistoryEventType, string> = {
   DEACTIVATED: 'Deactivated', REACTIVATED: 'Reactivated', DEREGISTERED: 'Deregistered',
 };
 
+const EVENT_COLOR: Record<HistoryEventType, string> = {
+  REGISTERED: BRAND.primary, APPROVED: BRAND.green, PLACEMENT_CHANGED: BRAND.primary, TRANSFERRED: BRAND.orange,
+  DEACTIVATED: '#9CA3AF', REACTIVATED: BRAND.green, DEREGISTERED: BRAND.red,
+};
+
 const place = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 function change(e: HistoryEvent): string {
   const from = place(e.fromAcademy, e.fromCenter, e.fromBatches);
   const to = place(e.toAcademy, e.toCenter, e.toBatches);
-  return from || to ? `${from || '—'} → ${to || '—'}` : '';
+  return from || to ? `${from || '-'} → ${to || '-'}` : '';
 }
 
-/** History tab: read-only, newest first. */
+/** History tab: read-only timeline, newest first. */
 export function StudentHistory({ studentId }: { studentId: string }) {
-  const { orgId } = useOrg();
+  const { orgId, fmtDateTime } = useOrg();
   const q = useQuery({
     queryKey: ['students', orgId, 'history', studentId],
     queryFn: () => api.get<HistoryEvent[]>(`/orgs/${orgId}/students/${studentId}/history`),
   });
   if (q.isLoading) return <Loading />;
   if (q.isError) return <Alert severity="error" sx={{ m: 2 }}>{errorMessage(q.error)}</Alert>;
-  if (!q.data?.length) return <EmptyState text="No history yet." />;
   return (
-    <Box sx={{ overflowX: 'auto' }}>
-      <Table size="small">
-        <TableHead><TableRow><TableCell>When</TableCell><TableCell>Event</TableCell><TableCell>Change</TableCell><TableCell>By</TableCell></TableRow></TableHead>
-        <TableBody>
-          {q.data.map((e) => (
-            <TableRow key={e.id}>
-              <TableCell sx={{ whiteSpace: 'nowrap' }}>{new Date(e.occurredAt).toLocaleString()}</TableCell>
-              <TableCell>{EVENT_LABEL[e.eventType]}</TableCell>
-              <TableCell>{change(e) || '—'}</TableCell>
-              <TableCell>{e.actorName ?? '—'}</TableCell>
-            </TableRow>
+    <SectionCard title="Student History">
+      {!q.data?.length ? <EmptyState text="No history yet." /> : (
+        <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {q.data.map((e, i) => (
+            <Stack component="li" key={e.id} direction="row" spacing={2}>
+              <Stack alignItems="center" sx={{ pt: 0.5 }}>
+                <Box sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: EVENT_COLOR[e.eventType], boxShadow: `0 0 0 4px ${EVENT_COLOR[e.eventType]}22` }} />
+                {i < q.data.length - 1 && <Box sx={{ width: 2, flexGrow: 1, bgcolor: BRAND.border, my: 0.5 }} />}
+              </Stack>
+              <Box sx={{ pb: 3, minWidth: 0 }}>
+                <Typography fontWeight={700}>{EVENT_LABEL[e.eventType]}</Typography>
+                {change(e) && <Typography variant="body2" sx={{ color: BRAND.primary, wordBreak: 'break-word' }}>{change(e)}</Typography>}
+                <Typography variant="caption" color="text.secondary">
+                  {fmtDateTime(e.occurredAt)}{e.actorName ? ` · by ${e.actorName}` : ''}
+                </Typography>
+              </Box>
+            </Stack>
           ))}
-        </TableBody>
-      </Table>
-    </Box>
+        </Box>
+      )}
+    </SectionCard>
   );
 }

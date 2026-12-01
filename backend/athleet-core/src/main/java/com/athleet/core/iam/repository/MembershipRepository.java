@@ -28,4 +28,11 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
 
     @Query("select m.userId from Membership m where m.organizationId = :orgId and m.status = :status and m.userId in :userIds")
     List<UUID> userIdsInOrganization(UUID orgId, MembershipStatus status, java.util.Collection<UUID> userIds);
+
+    /** Of these users, those who may work at the center: head-office staff (no center) or staff assigned to that center. */
+    @Query("""
+            select m.userId from Membership m where m.organizationId = :orgId and m.status = :status and m.userId in :userIds
+              and (m.centerId is null or m.centerId = :centerId)
+            """)
+    List<UUID> userIdsForCenter(UUID orgId, UUID centerId, MembershipStatus status, java.util.Collection<UUID> userIds);
 }

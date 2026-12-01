@@ -228,15 +228,19 @@ public class AttendanceReportService {
         Page<Student> result = students.search(orgId, ss, centerId, batchId, Text.likePattern(search),
                 Pages.of(page, size, null, Map.of(), Sort.by("firstName").and(Sort.by("id"))));
         List<UUID> ids = result.getContent().stream().map(Student::getId).toList();
-        Map<UUID, Map<LocalDate, boolean[]>> perStudent = new HashMap<>(); // [present, pending]
+        // per day: [present in any session, any session not approved yet, approved session exists, present in an approved session]
+        Map<UUID, Map<LocalDate, boolean[]>> perStudent = new HashMap<>();
         if (!ids.isEmpty()) {
             for (Object[] row : marks.forStudents(orgId, ids, from, to)) {
                 MarkStatus ms = (MarkStatus) row[2];
                 if (ms == null) continue;
                 boolean[] cell = perStudent.computeIfAbsent((UUID) row[0], k -> new HashMap<>())
-                        .computeIfAbsent((LocalDate) row[1], k -> new boolean[]{false, false});
+                        .computeIfAbsent((LocalDate) row[1], k -> new boolean[4]);
+                boolean approved = row[3] == SessionStatus.APPROVED;
                 cell[0] |= ms == MarkStatus.PRESENT;
-                cell[1] |= row[3] != SessionStatus.APPROVED;
+                cell[1] |= !approved;
+                cell[2] |= approved;
+                cell[3] |= approved && ms == MarkStatus.PRESENT;
             }
         }
         return new TrackerGrid("STUDENT", from, to, days, result.getContent().stream().map(s -> {
@@ -246,8 +250,12 @@ public class AttendanceReportService {
             for (LocalDate d : days) {
                 boolean[] c = mine.get(d);
                 if (c == null) continue;
+                // The cell shows every mark (faded while not approved); the totals count approved sessions only, so a
+                // draft, submitted or rejected session never changes a student's official attendance.
                 cells.add(new TrackerCell(d, c[0] ? "P" : "A", c[1], null, null, null));
-                if (c[0]) present++; else absent++;
+                if (c[2]) {
+                    if (c[3]) present++; else absent++;
+                }
             }
             String name = s.getLastName() == null ? s.getFirstName() : s.getFirstName() + " " + s.getLastName();
             return new TrackerRow(s.getId(), name, "#" + s.getStudentNo(), cells, present, absent, percent(present, present + absent));
@@ -301,8 +309,10 @@ public class AttendanceReportService {
         List<StudentDay> days = rows.stream().filter(r -> r[2] != null)
                 .map(r -> new StudentDay((LocalDate) r[1], batchNames.get((UUID) r[4]), (MarkStatus) r[2], (SessionStatus) r[3]))
                 .sorted(Comparator.comparing(StudentDay::date).thenComparing(d -> d.batchName() == null ? "" : d.batchName())).toList();
-        long present = days.stream().filter(d -> d.status() == MarkStatus.PRESENT).count();
-        long absent = days.size() - present;
+        // The day list shows every mark with its session status; the summary counts approved sessions only (same as the tracker).
+        List<StudentDay> approved = days.stream().filter(d -> d.sessionStatus() == SessionStatus.APPROVED).toList();
+        long present = approved.stream().filter(d -> d.status() == MarkStatus.PRESENT).count();
+        long absent = approved.size() - present;
         String name = s.getLastName() == null ? s.getFirstName() : s.getFirstName() + " " + s.getLastName();
         return new StudentMonth(s.getId(), name, ym.toString(), present, absent, percent(present, present + absent), days);
     }

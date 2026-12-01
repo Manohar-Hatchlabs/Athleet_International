@@ -1,17 +1,26 @@
 import { useState } from 'react';
 import {
-  Alert, Avatar, Box, Button, Chip, IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableHead,
-  TablePagination, TableRow,
+  Alert, Button, IconButton, Menu, MenuItem, Table, TableBody, TableCell, TableHead, TableRow,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../api/client';
 import type { Center, CenterSummary, Page } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { ConfirmDialog, EmptyState, PageHeader, Panel, SearchBox, useDebounced } from '../components/common';
+import {
+  ConfirmDialog, CountPill, EmptyState, PageHeader, SquarePagination, StatusPill, TableCard, useDebounced,
+} from '../components/common';
 import { BatchDialog, BatchesDialog, ClassDialog } from './ClassDialogs';
 import { Loading } from '../App';
+import { BRAND } from '../theme';
+
+const PAGE_SIZE = 10;
+
+/** "Class" → "Classes", "Center" → "Centers". */
+export function plural(label: string) {
+  return /(s|x|z|ch|sh)$/i.test(label) ? `${label}es` : `${label}s`;
+}
 
 export function ClassesPage() {
   const { orgId, can, centerLabel, access } = useOrg();
@@ -20,7 +29,6 @@ export function ClassesPage() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
   const [menu, setMenu] = useState<{ el: HTMLElement; row: CenterSummary } | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; center?: Center }>({ open: false });
   const [addBatchFor, setAddBatchFor] = useState<string | null>(null);
@@ -29,8 +37,8 @@ export function ClassesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const list = useQuery({
-    queryKey: ['centers', orgId, q, page, size],
-    queryFn: () => api.get<Page<CenterSummary>>(`/orgs/${orgId}/centers`, { search: q, page, size }),
+    queryKey: ['centers', orgId, q, page, PAGE_SIZE],
+    queryFn: () => api.get<Page<CenterSummary>>(`/orgs/${orgId}/centers`, { search: q, page, size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
   const remove = useMutation({
@@ -54,50 +62,60 @@ export function ClassesPage() {
     if (action === 'delete') setDel(row);
   }
 
+  const title = plural(centerLabel);
   return (
     <>
-      <PageHeader title={centerLabel} actions={<>
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(0); }} />
-        {manage && !access.centerId && (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true })}>Add {centerLabel}</Button>
-        )}
-      </>} />
+      <PageHeader title={title} subtitle={`Manage ${title.toLowerCase()}, batches and their capacity`} />
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
-      <Panel>
-        {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text={`No ${centerLabel.toLowerCase()} found.`} /> : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell /><TableCell>{centerLabel} name</TableCell><TableCell>Status</TableCell><TableCell>Location</TableCell>
-                <TableCell align="right">Batches</TableCell><TableCell align="right">Student</TableCell>
-                <TableCell align="right">Capacity</TableCell><TableCell align="right">Action</TableCell>
-              </TableRow></TableHead>
-              <TableBody>
-                {list.data.items.map((c) => (
-                  <TableRow key={c.id} hover>
-                    <TableCell><Avatar variant="rounded" sx={{ width: 32, height: 32, fontSize: 14 }}>{c.name[0]}</Avatar></TableCell>
-                    <TableCell>{c.name}</TableCell>
-                    <TableCell><Chip size="small" label={c.status === 'ACTIVE' ? 'Active' : 'Inactive'} color={c.status === 'ACTIVE' ? 'success' : 'default'} variant="outlined" /></TableCell>
-                    <TableCell>{[c.city, c.country].filter(Boolean).join(', ') || '—'}</TableCell>
-                    <TableCell align="right">{c.batches}</TableCell>
-                    <TableCell align="right">{c.students}</TableCell>
-                    <TableCell align="right">{c.capacity}</TableCell>
-                    <TableCell align="right">
-                      <IconButton size="small" aria-label="Actions" onClick={(e) => setMenu({ el: e.currentTarget, row: c })}><MoreVertIcon fontSize="small" /></IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+      <TableCard
+        search={search}
+        onSearch={(v) => { setSearch(v); setPage(0); }}
+        onAdd={manage && !access.centerId ? () => setDialog({ open: true }) : undefined}
+        addLabel={`Add ${centerLabel}`}
+        footer={<SquarePagination page={page} size={PAGE_SIZE} total={list.data?.total ?? 0} onPage={setPage} />}
+      >
+        {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text={`No ${title.toLowerCase()} found.`} /> : (
+          <Table>
+            <TableHead><TableRow>
+              <TableCell sx={{ pl: 4 }}>{title}</TableCell>
+              <TableCell align="center">Status</TableCell>
+              <TableCell>Location</TableCell>
+              <TableCell align="center">Batches</TableCell>
+              <TableCell align="center">Students</TableCell>
+              <TableCell align="center">Capacity</TableCell>
+              <TableCell align="center">Actions</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {list.data.items.map((c) => (
+                <TableRow key={c.id} hover>
+                  <TableCell sx={{ pl: 4 }}>{c.name}</TableCell>
+                  <TableCell align="center">
+                    <StatusPill label={c.status === 'ACTIVE' ? 'Active' : 'Inactive'} tone={c.status === 'ACTIVE' ? 'green' : 'grey'} />
+                  </TableCell>
+                  <TableCell>{[c.city, c.country].filter(Boolean).join(', ') || '-'}</TableCell>
+                  <TableCell align="center">
+                    <Button variant="outlined" endIcon={<ChevronRightIcon />} onClick={() => setBatchesFor(c)}
+                      sx={{ color: BRAND.text, borderColor: '#D1D9E6', bgcolor: '#fff', minWidth: 112, '&:hover': { borderColor: BRAND.primary, bgcolor: '#fff' } }}>
+                      {c.batches} {c.batches === 1 ? 'Batch' : 'Batches'}
+                    </Button>
+                  </TableCell>
+                  <TableCell align="center"><CountPill value={c.students} color="pink" /></TableCell>
+                  <TableCell align="center">{c.capacity}</TableCell>
+                  <TableCell align="center">
+                    <IconButton size="small" aria-label={`Actions for ${c.name}`} onClick={(e) => setMenu({ el: e.currentTarget, row: c })}>
+                      <MoreVertIcon fontSize="small" />
+                    </IconButton>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        <TablePagination component="div" count={list.data?.total ?? 0} page={page} rowsPerPage={size} rowsPerPageOptions={[5, 10, 20]}
-          onPageChange={(_, p) => setPage(p)} onRowsPerPageChange={(e) => { setSize(parseInt(e.target.value, 10)); setPage(0); }} />
-      </Panel>
+      </TableCard>
 
       <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
         <MenuItem onClick={() => menu && act('batches', menu.row)}>View Batches</MenuItem>
-        {manage && <MenuItem onClick={() => menu && act('add-batch', menu.row)}>Add Batches</MenuItem>}
+        {manage && <MenuItem onClick={() => menu && act('add-batch', menu.row)}>Add Batch</MenuItem>}
         {manage && <MenuItem onClick={() => menu && act('edit', menu.row)}>Edit {centerLabel}</MenuItem>}
         {manage && !access.centerId && <MenuItem onClick={() => menu && act('delete', menu.row)} sx={{ color: 'error.main' }}>Delete {centerLabel}</MenuItem>}
       </Menu>

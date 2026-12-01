@@ -1,18 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Alert, Avatar, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputLabel,
-  Link, Menu, MenuItem, Select, Stack, Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, Tabs, TextField,
-  Tooltip,
+  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputLabel,
+  Link, Menu, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import { alpha } from '@mui/material/styles';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import UploadFileIcon from '@mui/icons-material/UploadFile';
+import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
 import type { Page, Student, StudentStatus, StudentSummary } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { EmptyState, PageHeader, Panel, SearchBox, useDebounced } from '../components/common';
+import {
+  EmptyState, FilterPopover, HeaderButton, PageHeader, Segmented, SquarePagination, TableCard, useDebounced,
+} from '../components/common';
 import { useBatchOptions, useCenterOptions } from '../components/options';
 import { StudentDialog } from './StudentDialog';
 import { TagsDialog } from './StudentRecords';
@@ -21,6 +22,7 @@ import { TransferDialog } from './StudentTransfer';
 import { BulkDialog, ImportDialog } from './StudentBulk';
 import { StudentMonthDialog } from './attendance/StudentMonthDialog';
 import { Loading } from '../App';
+import { BRAND } from '../theme';
 
 function useStudentCount(orgId: string, status: StudentStatus) {
   return useQuery({
@@ -53,14 +55,14 @@ function BatchesDialog({ student, onClose }: { student: Student | null; onClose:
         <Stack spacing={2} sx={{ mt: 1 }}>
           {error && <Alert severity="error">{error}</Alert>}
           <FormControl>
-            <InputLabel>{centerLabel}</InputLabel>
-            <Select label={centerLabel} value={current} onChange={(e) => { setCenterId(e.target.value); setBatchIds([]); }}>
+            <InputLabel id="move-center-label">{centerLabel}</InputLabel>
+            <Select labelId="move-center-label" label={centerLabel} value={current} onChange={(e) => { setCenterId(e.target.value); setBatchIds([]); }}>
               {(centers.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
             </Select>
           </FormControl>
           <FormControl>
-            <InputLabel>Batch</InputLabel>
-            <Select multiple label="Batch" value={selected}
+            <InputLabel id="move-batch-label">Batch</InputLabel>
+            <Select multiple labelId="move-batch-label" label="Batch" value={selected}
               onChange={(e) => setBatchIds(typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value)}>
               {(batches.data ?? []).map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
             </Select>
@@ -102,17 +104,23 @@ function DeregisterDialog({ student, onClose }: { student: StudentSummary | null
   );
 }
 
+
+const PAGE_SIZE = 10;
+
 export function StudentsPage() {
-  const { orgId, can, centerLabel } = useOrg();
+  const { orgId, can, centerLabel, access } = useOrg();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const manage = can('STUDENT', 'MANAGE');
   const viewAttendance = can('ATTENDANCE');
   const [status, setStatus] = useState<StudentStatus>('ACTIVE');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(params.get('search') ?? '');
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
   const q = useDebounced(search);
+  const [filter, setFilter] = useState({ centerId: '', batchId: '' });
+  const [draft, setDraft] = useState({ centerId: '', batchId: '' });
+  const [filterEl, setFilterEl] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; student?: Student }>({ open: false });
   const [menu, setMenu] = useState<{ el: HTMLElement; row: StudentSummary } | null>(null);
   const [batchesFor, setBatchesFor] = useState<Student | null>(null);
@@ -127,13 +135,22 @@ export function StudentsPage() {
   const [importOpen, setImportOpen] = useState(false);
   // Bulk actions work on the Active and Inactive tabs; the selection belongs to the page that is on screen.
   const selectable = manage && (status === 'ACTIVE' || status === 'INACTIVE');
+  const centers = useCenterOptions(orgId);
+  const draftCenter = access.centerId ?? draft.centerId;
+  const draftBatches = useBatchOptions(orgId, draftCenter || undefined);
+
+  // The top-bar search sends ?search=…; pick it up when it changes while this page is open.
+  const urlSearch = params.get('search') ?? '';
+  useEffect(() => { setSearch(urlSearch); setPage(0); }, [urlSearch]);
 
   const active = useStudentCount(orgId, 'ACTIVE');
   const submitted = useStudentCount(orgId, 'SUBMITTED');
   const inactive = useStudentCount(orgId, 'INACTIVE');
   const list = useQuery({
-    queryKey: ['students', orgId, status, q, page, size],
-    queryFn: () => api.get<Page<StudentSummary>>(`/orgs/${orgId}/students`, { status, search: q, page, size }),
+    queryKey: ['students', orgId, status, q, filter.centerId, filter.batchId, page, PAGE_SIZE],
+    queryFn: () => api.get<Page<StudentSummary>>(`/orgs/${orgId}/students`, {
+      status, search: q, centerId: filter.centerId, batchId: filter.batchId, page, size: PAGE_SIZE,
+    }),
     placeholderData: keepPreviousData,
   });
 
@@ -164,88 +181,123 @@ export function StudentsPage() {
     }
   }
 
+  const onSearch = (v: string) => {
+    setSearch(v);
+    setPage(0);
+    setSelected([]);
+    // Keep ?search= in step with the box so the top-bar search and this box never fight.
+    const next = new URLSearchParams(params);
+    if (v) next.set('search', v); else next.delete('search');
+    setParams(next, { replace: true });
+  };
+  const items = list.data?.items ?? [];
+  const allOnPage = items.length > 0 && items.every((s) => selected.includes(s.id));
+
+  const selectionBar = (
+    <Stack direction="row" spacing={2} alignItems="center"
+      sx={{ bgcolor: alpha(BRAND.primary, 0.08), borderRadius: 2, px: 2, py: 1, width: '100%' }}>
+      <Typography fontWeight={500} color="primary">{selected.length} selected</Typography>
+      <Box sx={{ flexGrow: 1 }} />
+      <Button onClick={() => setSelected([])}>Clear</Button>
+      <Button variant="contained" onClick={() => setBulkOpen(true)}>Bulk action</Button>
+    </Stack>
+  );
+
   return (
     <>
       <PageHeader
-        title="Student"
-        actions={<>
-          <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(0); setSelected([]); }} />
-          {selectable && (
-            <Button variant="outlined" disabled={!selected.length} onClick={() => setBulkOpen(true)}>
-              Bulk action{selected.length ? ` (${selected.length})` : ''}
-            </Button>
-          )}
-          {manage && <Button startIcon={<UploadFileIcon />} onClick={() => setImportOpen(true)}>Import</Button>}
-          {manage && (
-            <Tooltip title="Add Student">
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true })}>Add</Button>
-            </Tooltip>
-          )}
-        </>}
+        title="Students"
+        subtitle="Manage and view student details, status and records"
+        actions={manage && <HeaderButton icon={<FileUploadOutlinedIcon />} onClick={() => setImportOpen(true)}>Import Students</HeaderButton>}
       />
-      <Tabs value={status} onChange={(_, v) => { setStatus(v); setPage(0); setSelected([]); }} sx={{ mb: 2 }}>
-        <Tab value="ACTIVE" label={`Active (${active.data ?? 0})`} />
-        <Tab value="SUBMITTED" label={`Submitted (${submitted.data ?? 0})`} />
-        <Tab value="INACTIVE" label={`Inactive (${inactive.data ?? 0})`} />
-      </Tabs>
       {actionError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setActionError(null)}>{actionError}</Alert>}
-      <Panel>
-        {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text="No students found." /> : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
+      <TableCard
+        toolbarLeft={selected.length ? undefined : (
+          <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); setSelected([]); }}
+            options={[
+              { value: 'ACTIVE', label: `Active (${active.data ?? 0})` },
+              { value: 'SUBMITTED', label: `Submitted (${submitted.data ?? 0})` },
+              { value: 'INACTIVE', label: `Inactive (${inactive.data ?? 0})` },
+            ]} />
+        )}
+        toolbar={selected.length ? selectionBar : undefined}
+        search={search}
+        onSearch={onSearch}
+        onFilter={(e) => { setDraft(filter); setFilterEl(e.currentTarget); }}
+        filterActive={!!(filter.centerId || filter.batchId)}
+        onAdd={manage ? () => setDialog({ open: true }) : undefined}
+        addLabel="Add Student"
+        footer={<SquarePagination page={page} size={PAGE_SIZE} total={list.data?.total ?? 0} onPage={(p) => { setPage(p); setSelected([]); }} />}
+      >
+        {list.isLoading ? <Loading /> : !items.length ? <EmptyState text="No students found." /> : (
+          <Table>
+            <TableHead>
+              <TableRow>
+                {selectable && (
+                  <TableCell padding="checkbox" sx={{ pl: 2 }}>
+                    <Checkbox size="small" inputProps={{ 'aria-label': 'Select all students on this page' }}
+                      checked={allOnPage} indeterminate={selected.length > 0 && !allOnPage}
+                      onChange={(e) => setSelected(e.target.checked ? items.map((s) => s.id) : [])} />
+                  </TableCell>
+                )}
+                <TableCell sx={{ pl: selectable ? 1 : 4 }}>Student Name</TableCell>
+                <TableCell align="center">ID</TableCell>
+                <TableCell align="center">{centerLabel} Name</TableCell>
+                <TableCell align="center">Batch</TableCell>
+                <TableCell align="center">Age</TableCell>
+                <TableCell align="center">Grade</TableCell>
+                <TableCell align="center">Email</TableCell>
+                <TableCell align="center">Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {items.map((s) => (
+                <TableRow key={s.id} hover selected={selected.includes(s.id)}>
                   {selectable && (
-                    <TableCell padding="checkbox">
-                      <Checkbox size="small" inputProps={{ 'aria-label': 'Select all students on this page' }}
-                        checked={list.data.items.length > 0 && list.data.items.every((s) => selected.includes(s.id))}
-                        indeterminate={selected.length > 0 && !list.data.items.every((s) => selected.includes(s.id))}
-                        onChange={(e) => setSelected(e.target.checked ? list.data!.items.map((s) => s.id) : [])} />
+                    <TableCell padding="checkbox" sx={{ pl: 2 }}>
+                      <Checkbox size="small" inputProps={{ 'aria-label': `Select ${s.firstName}` }} checked={selected.includes(s.id)}
+                        onChange={(e) => setSelected((cur) => (e.target.checked ? [...cur, s.id] : cur.filter((x) => x !== s.id)))} />
                     </TableCell>
                   )}
-                  <TableCell /><TableCell>Student Name</TableCell><TableCell>ID</TableCell><TableCell>{centerLabel} Name</TableCell>
-                  <TableCell>Batch</TableCell><TableCell>Age</TableCell><TableCell>Grade</TableCell><TableCell>Email Address</TableCell>
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell sx={{ pl: selectable ? 1 : 4 }}>
+                    <Link component={RouterLink} to={`/org/${orgId}/students/${s.id}`} underline="hover" color="inherit">
+                      {s.firstName} {s.lastName ?? ''}
+                    </Link>
+                  </TableCell>
+                  <TableCell align="center">{s.studentNo}</TableCell>
+                  <TableCell align="center">{s.center.name}</TableCell>
+                  <TableCell align="center">{s.batches.map((b) => b.name).join(', ') || '-'}</TableCell>
+                  <TableCell align="center">{s.age != null ? `${s.age} ${s.age === 1 ? 'Year' : 'Years'}` : '-'}</TableCell>
+                  <TableCell align="center">{s.grade ?? '-'}</TableCell>
+                  <TableCell align="center" sx={{ wordBreak: 'break-all' }}>{s.email ?? 'N/A'}</TableCell>
+                  <TableCell align="center">
+                    <IconButton size="small" aria-label={`Actions for ${s.firstName}`} onClick={(e) => setMenu({ el: e.currentTarget, row: s })}>
+                      <MoreVertIcon fontSize="small" />
+                    </IconButton>
+                  </TableCell>
                 </TableRow>
-              </TableHead>
-              <TableBody>
-                {list.data.items.map((s) => (
-                  <TableRow key={s.id} hover selected={selected.includes(s.id)}>
-                    {selectable && (
-                      <TableCell padding="checkbox">
-                        <Checkbox size="small" inputProps={{ 'aria-label': `Select ${s.firstName}` }} checked={selected.includes(s.id)}
-                          onChange={(e) => setSelected((cur) => (e.target.checked ? [...cur, s.id] : cur.filter((x) => x !== s.id)))} />
-                      </TableCell>
-                    )}
-                    <TableCell><Avatar sx={{ width: 32, height: 32, fontSize: 14 }}>{s.firstName[0]}</Avatar></TableCell>
-                    <TableCell>
-                      <Link component={RouterLink} to={`/org/${orgId}/students/${s.id}`} underline="hover" color="inherit">
-                        {s.firstName} {s.lastName ?? ''}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{s.studentNo}</TableCell>
-                    <TableCell>{s.center.name}</TableCell>
-                    <TableCell>{s.batches.map((b) => b.name).join(', ')}</TableCell>
-                    <TableCell>{s.age ?? '—'}</TableCell>
-                    <TableCell>{s.grade ?? '—'}</TableCell>
-                    <TableCell sx={{ wordBreak: 'break-all' }}>{s.email ?? '—'}</TableCell>
-                    <TableCell align="right">
-                      {(manage || viewAttendance) && (
-                        <IconButton size="small" aria-label="Select Action" onClick={(e) => setMenu({ el: e.currentTarget, row: s })}>
-                          <MoreVertIcon fontSize="small" />
-                        </IconButton>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        <TablePagination component="div" count={list.data?.total ?? 0} page={page} rowsPerPage={size}
-          rowsPerPageOptions={[5, 10, 20]} onPageChange={(_, p) => { setPage(p); setSelected([]); }}
-          onRowsPerPageChange={(e) => { setSize(parseInt(e.target.value, 10)); setPage(0); setSelected([]); }} />
-      </Panel>
+      </TableCard>
+
+      <FilterPopover anchorEl={filterEl} onClose={() => setFilterEl(null)}
+        onApply={() => { setFilter(draft); setPage(0); setSelected([]); setFilterEl(null); }}
+        onClear={() => { const none = { centerId: '', batchId: '' }; setDraft(none); setFilter(none); setPage(0); setFilterEl(null); }}>
+        {!access.centerId && (
+          <TextField select label={centerLabel} value={draft.centerId} onChange={(e) => setDraft({ centerId: e.target.value, batchId: '' })}>
+            <MenuItem value="">All</MenuItem>
+            {(centers.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+          </TextField>
+        )}
+        <TextField select label="Batch" value={draft.batchId} disabled={!draftCenter}
+          helperText={draftCenter ? undefined : `Choose a ${centerLabel.toLowerCase()} first`}
+          onChange={(e) => setDraft({ ...draft, batchId: e.target.value })}>
+          <MenuItem value="">All</MenuItem>
+          {(draftBatches.data ?? []).map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
+        </TextField>
+      </FilterPopover>
 
       <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
         <MenuItem onClick={() => menu && act('profile', menu.row)}>Profile</MenuItem>
@@ -253,12 +305,12 @@ export function StudentsPage() {
         {manage && <MenuItem onClick={() => menu && act('edit', menu.row)}>Edit</MenuItem>}
         {manage && <MenuItem onClick={() => menu && act('batches', menu.row)}>Batches</MenuItem>}
         {manage && <MenuItem onClick={() => menu && act('transfer', menu.row)}>Transfer Student</MenuItem>}
-        {manage && <MenuItem onClick={() => menu && act('deregister', menu.row)}>Deregistration</MenuItem>}
         {viewAttendance && <MenuItem onClick={() => menu && act('attendance', menu.row)}>Attendance</MenuItem>}
         {manage && <MenuItem onClick={() => menu && act('tags', menu.row)}>Tag Student</MenuItem>}
         <MenuItem onClick={() => menu && act('injuries', menu.row)}>Injury Log</MenuItem>
         <MenuItem onClick={() => menu && act('history', menu.row)}>Student History</MenuItem>
         <MenuItem onClick={() => menu && act('idcard', menu.row)}>ID Card</MenuItem>
+        {manage && <MenuItem onClick={() => menu && act('deregister', menu.row)} sx={{ color: 'error.main' }}>Deregistration</MenuItem>}
       </Menu>
 
       <StudentDialog open={dialog.open} student={dialog.student} onClose={() => setDialog({ open: false })} />

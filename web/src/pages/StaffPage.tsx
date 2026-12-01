@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid2 as Grid, IconButton, Menu,
-  MenuItem, Stack, Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, Tabs, TextField, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid2 as Grid, IconButton, MenuItem, Stack,
+  Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import PersonRemoveOutlinedIcon from '@mui/icons-material/PersonRemoveOutlined';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import type { Page, Staff } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { ConfirmDialog, EmptyState, PageHeader, Panel, SearchBox, clean, useDebounced, useForm } from '../components/common';
-import { COUNTRY_CODES, useAssignableRoles, useCenterOptions } from '../components/options';
+import {
+  ConfirmDialog, EmptyState, FilterPopover, PageHeader, Segmented, SquarePagination, StatusPill, TableCard, clean,
+  useDebounced, useForm,
+} from '../components/common';
+import { countryCodes, useAssignableRoles, useCenterOptions } from '../components/options';
 import { roleTypeLabel } from './RolesPage';
 import { Loading } from '../App';
+import { BRAND } from '../theme';
+
+const PAGE_SIZE = 10;
 
 const EMPTY = {
   roleType: 'HEAD_OFFICE', roleId: '', centerId: '', email: '', countryCode: '+91', mobile: '', firstName: '', lastName: '',
@@ -57,10 +63,11 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>{staff ? 'Edit Staff' : 'Add Staff'}</DialogTitle>
-      <DialogContent dividers>
+      <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {!staff && <Alert severity="info" sx={{ mb: 2 }}>The staff member gets an email invite to set their own password.</Alert>}
-        <Grid container spacing={2}>
+        <Typography variant="overline" color="text.secondary">Role</Typography>
+        <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
           <Grid size={{ xs: 12, sm: 4 }}>
             <TextField select label="Role Type" required value={f.values.roleType} disabled={!!access.centerId}
               onChange={(e) => f.setValues((s) => ({ ...s, roleType: e.target.value, roleId: '' }))}>
@@ -80,13 +87,16 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
               </TextField>
             </Grid>
           )}
-          <Grid size={{ xs: 12, sm: 6 }}><TextField label="Email Address" type="email" required {...f.field('email')} inputProps={{ maxLength: 254 }} /></Grid>
-          <Grid size={{ xs: 4, sm: 2 }}>
-            <TextField select label="Code" {...f.field('countryCode')}>{COUNTRY_CODES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField>
-          </Grid>
-          <Grid size={{ xs: 8, sm: 4 }}><TextField label="Mobile" {...f.field('mobile')} inputProps={{ inputMode: 'numeric', maxLength: 15 }} /></Grid>
+        </Grid>
+        <Typography variant="overline" color="text.secondary">Personal details</Typography>
+        <Grid container spacing={2} sx={{ mt: 0 }}>
           <Grid size={{ xs: 12, sm: 6 }}><TextField label="First Name" required {...f.field('firstName')} inputProps={{ maxLength: 60 }} /></Grid>
           <Grid size={{ xs: 12, sm: 6 }}><TextField label="Last Name" {...f.field('lastName')} inputProps={{ maxLength: 60 }} /></Grid>
+          <Grid size={{ xs: 12, sm: 6 }}><TextField label="Email Address" type="email" required {...f.field('email')} inputProps={{ maxLength: 254 }} /></Grid>
+          <Grid size={{ xs: 4, sm: 2 }}>
+            <TextField select label="Code" {...f.field('countryCode')}>{countryCodes(f.values.countryCode).map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField>
+          </Grid>
+          <Grid size={{ xs: 8, sm: 4 }}><TextField label="Mobile" {...f.field('mobile')} inputProps={{ inputMode: 'numeric', maxLength: 15 }} /></Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             <TextField label="Date Of Joining" type="date" InputLabelProps={{ shrink: true }} {...f.field('dateOfJoining')}
               inputProps={{ max: new Date().toISOString().slice(0, 10) }} />
@@ -104,21 +114,23 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
 }
 
 export function StaffPage() {
-  const { orgId, can, centerLabel } = useOrg();
+  const { orgId, can, centerLabel, access } = useOrg();
   const qc = useQueryClient();
   const manage = can('STAFF', 'MANAGE');
   const [status, setStatus] = useState<'ACTIVE' | 'DEREGISTERED'>('ACTIVE');
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
+  const [centerId, setCenterId] = useState('');
+  const [draftCenter, setDraftCenter] = useState('');
+  const [filterEl, setFilterEl] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; staff?: Staff }>({ open: false });
-  const [menu, setMenu] = useState<{ el: HTMLElement; row: Staff } | null>(null);
   const [dereg, setDereg] = useState<Staff | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const centers = useCenterOptions(orgId);
   const list = useQuery({
-    queryKey: ['staff', orgId, status, q, page, size],
-    queryFn: () => api.get<Page<Staff>>(`/orgs/${orgId}/staff`, { status, search: q, page, size }),
+    queryKey: ['staff', orgId, status, q, centerId, page, PAGE_SIZE],
+    queryFn: () => api.get<Page<Staff>>(`/orgs/${orgId}/staff`, { status, search: q, centerId: centerId || undefined, page, size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
   const deregister = useMutation({
@@ -126,54 +138,78 @@ export function StaffPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['staff', orgId] }); setDereg(null); },
     onError: (e) => { setError(errorMessage(e)); setDereg(null); },
   });
+  const actions = manage && status === 'ACTIVE';
 
   return (
     <>
-      <PageHeader title="Staff" actions={<>
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(0); }} />
-        {manage && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true })}>Add Staff</Button>}
-      </>} />
-      <Tabs value={status} onChange={(_, v) => { setStatus(v); setPage(0); }} sx={{ mb: 2 }}>
-        <Tab value="ACTIVE" label="Active" /><Tab value="DEREGISTERED" label="Deregistered" />
-      </Tabs>
+      <PageHeader title="Staff" subtitle="Manage staff members, their roles and access" />
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
-      <Panel>
+      <TableCard
+        toolbarLeft={
+          <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }}
+            options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'DEREGISTERED', label: 'Deregistered' }]} />
+        }
+        search={search}
+        onSearch={(v) => { setSearch(v); setPage(0); }}
+        onFilter={access.centerId ? undefined : (e) => { setDraftCenter(centerId); setFilterEl(e.currentTarget); }}
+        filterActive={!!centerId}
+        onAdd={manage ? () => setDialog({ open: true }) : undefined}
+        addLabel="Add Staff"
+        footer={<SquarePagination page={page} size={PAGE_SIZE} total={list.data?.total ?? 0} onPage={setPage} />}
+      >
         {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text="No staff found." /> : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead><TableRow><TableCell>Staff Member</TableCell><TableCell>Role</TableCell><TableCell>Contact</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
-              <TableBody>
-                {list.data.items.map((s) => (
-                  <TableRow key={s.membershipId} hover>
-                    <TableCell>
-                      <Stack direction="row" spacing={1.5} alignItems="center">
-                        <Avatar sx={{ width: 32, height: 32, fontSize: 14 }}>{s.firstName[0]}</Avatar>
-                        <Box>
-                          <Typography>{s.firstName} {s.lastName ?? ''}</Typography>
-                          {!s.passwordSet && <Chip size="small" label="Invite pending" variant="outlined" />}
-                        </Box>
-                      </Stack>
+          <Table>
+            <TableHead><TableRow>
+              <TableCell sx={{ pl: 4 }}>Staff Member</TableCell>
+              <TableCell>Role Type</TableCell>
+              <TableCell>Contact</TableCell>
+              {actions && <TableCell align="center" sx={{ width: 140 }}>Actions</TableCell>}
+            </TableRow></TableHead>
+            <TableBody>
+              {list.data.items.map((s) => (
+                <TableRow key={s.membershipId} hover>
+                  <TableCell sx={{ pl: 4 }}>
+                    <Stack direction="row" spacing={1.5} alignItems="center">
+                      <span>{s.firstName} {s.lastName ?? ''}</span>
+                      {!s.passwordSet && s.status === 'ACTIVE' && <StatusPill label="Invite pending" tone="orange" />}
+                    </Stack>
+                  </TableCell>
+                  <TableCell sx={{ color: BRAND.primary }}>
+                    <Box component="span" sx={{ fontWeight: 500 }}>{s.roleName}</Box> ({roleTypeLabel(s.roleType, centerLabel)})
+                  </TableCell>
+                  <TableCell sx={{ color: 'text.secondary', wordBreak: 'break-all' }}>
+                    {s.email}{s.mobile ? ` · ${s.countryCode ?? ''} ${s.mobile}` : ''}
+                  </TableCell>
+                  {actions && (
+                    <TableCell align="center">
+                      <Tooltip title="Edit">
+                        <IconButton size="small" aria-label={`Edit ${s.firstName}`} onClick={() => setDialog({ open: true, staff: s })} sx={{ color: BRAND.primary }}>
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Deregister">
+                        <IconButton size="small" aria-label={`Deregister ${s.firstName}`} onClick={() => setDereg(s)} sx={{ color: BRAND.red, ml: 1 }}>
+                          <PersonRemoveOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </TableCell>
-                    <TableCell>{s.roleName} ({roleTypeLabel(s.roleType, centerLabel)})</TableCell>
-                    <TableCell sx={{ wordBreak: 'break-all' }}>{s.email}{s.mobile ? ` · ${s.countryCode ?? ''} ${s.mobile}` : ''}</TableCell>
-                    <TableCell align="right">
-                      {manage && s.status === 'ACTIVE' && (
-                        <IconButton size="small" aria-label="Actions" onClick={(e) => setMenu({ el: e.currentTarget, row: s })}><MoreVertIcon fontSize="small" /></IconButton>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        <TablePagination component="div" count={list.data?.total ?? 0} page={page} rowsPerPage={size} rowsPerPageOptions={[5, 10, 20]}
-          onPageChange={(_, p) => setPage(p)} onRowsPerPageChange={(e) => { setSize(parseInt(e.target.value, 10)); setPage(0); }} />
-      </Panel>
-      <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
-        <MenuItem onClick={() => { if (menu) setDialog({ open: true, staff: menu.row }); setMenu(null); }}>Edit</MenuItem>
-        <MenuItem sx={{ color: 'error.main' }} onClick={() => { if (menu) setDereg(menu.row); setMenu(null); }}>Deregister</MenuItem>
-      </Menu>
+      </TableCard>
+
+      <FilterPopover anchorEl={filterEl} onClose={() => setFilterEl(null)}
+        onApply={() => { setCenterId(draftCenter); setPage(0); setFilterEl(null); }}
+        onClear={() => { setDraftCenter(''); setCenterId(''); setPage(0); setFilterEl(null); }}>
+        <TextField select label={centerLabel} value={draftCenter} onChange={(e) => setDraftCenter(e.target.value)}>
+          <MenuItem value="">All</MenuItem>
+          {(centers.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+        </TextField>
+      </FilterPopover>
+
       <StaffDialog open={dialog.open} staff={dialog.staff} onClose={() => setDialog({ open: false })} />
       <ConfirmDialog open={!!dereg} title="Deregister staff" danger confirmLabel="Deregister"
         text={`${dereg?.firstName} will lose access to this academy and be signed out.`}
@@ -181,4 +217,3 @@ export function StaffPage() {
     </>
   );
 }
-

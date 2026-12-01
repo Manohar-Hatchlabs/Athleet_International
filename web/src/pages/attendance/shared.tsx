@@ -1,7 +1,8 @@
-import { Chip, MenuItem, TextField } from '@mui/material';
+import { MenuItem, TextField } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { useCenterOptions } from '../../components/options';
+import { StatusPill, type Tone } from '../../components/common';
 import type { MarkStatus, Page, SessionStatus, Staff } from '../../api/types';
 
 export function isoDate(d: Date) {
@@ -28,18 +29,21 @@ export function toLocalInput(iso?: string) {
 }
 export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : undefined);
 
-const COLORS: Record<SessionStatus, 'default' | 'info' | 'success' | 'error' | 'warning'> = {
-  DRAFT: 'default', SUBMITTED: 'info', RESUBMITTED: 'info', APPROVED: 'success', REJECTED: 'error',
+const TONES: Record<SessionStatus, Tone> = {
+  DRAFT: 'grey', SUBMITTED: 'blue', RESUBMITTED: 'blue', APPROVED: 'green', REJECTED: 'red',
+};
+const LABELS: Record<SessionStatus, string> = {
+  DRAFT: 'Draft', SUBMITTED: 'Submitted', RESUBMITTED: 'Resubmitted', APPROVED: 'Approved', REJECTED: 'Rejected',
 };
 
 export function StatusChip({ status }: { status?: SessionStatus }) {
-  if (!status) return <Chip size="small" label="Not marked" variant="outlined" />;
-  return <Chip size="small" label={status} color={COLORS[status]} />;
+  if (!status) return <StatusPill label="Not marked" tone="grey" />;
+  return <StatusPill label={LABELS[status]} tone={TONES[status]} />;
 }
 
 export function MarkChip({ status }: { status?: MarkStatus }) {
-  if (!status) return <Chip size="small" label="—" variant="outlined" />;
-  return <Chip size="small" label={status === 'PRESENT' ? 'Present' : 'Absent'} color={status === 'PRESENT' ? 'success' : 'error'} />;
+  if (!status) return <StatusPill label="Not marked" tone="grey" />;
+  return <StatusPill label={status === 'PRESENT' ? 'Present' : 'Absent'} tone={status === 'PRESENT' ? 'green' : 'red'} />;
 }
 
 /** Active staff of the academy, for "Add shift". */
