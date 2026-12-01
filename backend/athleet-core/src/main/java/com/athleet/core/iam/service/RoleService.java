@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -48,11 +49,21 @@ public class RoleService {
         return PageResponse.of(roles.search(orgId, like, Pages.of(page, size, sort, SORTS, Sort.by("name"))), RoleService::summary);
     }
 
-    /** Roles a staff member can be given (used by the Add Staff form, which needs STAFF access, not ROLE). */
+    /**
+     * Roles the caller may give a staff member (used by the Add Staff form, which needs STAFF access, not ROLE).
+     * Same rules as {@code StaffService.validRole}: no student roles, nothing above the caller's own access, and
+     * class-restricted callers only see class roles. So the form never offers a role the save would refuse.
+     */
     @Transactional(readOnly = true)
     public PageResponse<RoleSummary> assignable(UUID orgId) {
-        access.require(orgId, AppModule.STAFF, AccessLevel.VIEW);
-        return PageResponse.of(roles.search(orgId, null, Pages.of(0, Pages.MAX_SIZE, null, SORTS, Sort.by("name"))), RoleService::summary);
+        OrgAccess a = access.require(orgId, AppModule.STAFF, AccessLevel.VIEW);
+        List<RoleSummary> list = roles.search(orgId, null, Pages.of(0, Pages.MAX_SIZE, null, SORTS, Sort.by("name"))).stream()
+                .filter(r -> r.getRoleType() != RoleType.STUDENT)
+                .filter(r -> a.allCenters() || r.getRoleType() == RoleType.CENTER)
+                .filter(r -> r.permissionView().entrySet().stream().allMatch(e -> a.can(e.getKey(), e.getValue())))
+                .map(RoleService::summary)
+                .toList();
+        return new PageResponse<>(list, 0, list.size(), list.size());
     }
 
     @Transactional(readOnly = true)

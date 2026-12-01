@@ -1,21 +1,46 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid2 as Grid,
-  IconButton, Radio, RadioGroup, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TextField,
-  ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Table, TableBody,
+  TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { alpha } from '@mui/material/styles';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { MODULES, type AccessLevel, type AppModule, type Page, type Role, type RoleSummary, type RoleType } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { ConfirmDialog, EmptyState, PageHeader, Panel, SearchBox, useDebounced } from '../components/common';
+import {
+  ConfirmDialog, EmptyState, PageHeader, Segmented, SquarePagination, TableCard, TypeChip, useDebounced,
+} from '../components/common';
 import { Loading } from '../App';
+import { BRAND } from '../theme';
+
+const PAGE_SIZE = 10;
 
 export function roleTypeLabel(t: RoleType, centerLabel: string) {
   return t === 'HEAD_OFFICE' ? 'Head Office' : t === 'CENTER' ? centerLabel : 'Student';
+}
+
+export function roleTypeTone(t: RoleType): 'blue' | 'green' | 'orange' {
+  return t === 'HEAD_OFFICE' ? 'blue' : t === 'CENTER' ? 'green' : 'orange';
+}
+
+function TypeCard({ selected, disabled, title, text, onClick }: {
+  selected: boolean; disabled: boolean; title: string; text: string; onClick: () => void;
+}) {
+  return (
+    <ButtonBase onClick={onClick} disabled={disabled} aria-pressed={selected}
+      sx={{
+        flex: 1, p: 2, borderRadius: 2, textAlign: 'left', justifyContent: 'flex-start', display: 'block',
+        border: `1.5px solid ${selected ? BRAND.primary : BRAND.border}`, bgcolor: selected ? alpha(BRAND.primary, 0.06) : '#fff',
+        opacity: disabled && !selected ? 0.5 : 1,
+      }}>
+      <Typography fontWeight={700} color={selected ? 'primary' : 'text.primary'}>{title}</Typography>
+      <Typography variant="body2" color="text.secondary">{text}</Typography>
+    </ButtonBase>
+  );
 }
 
 function RoleDialog({ open, role, onClose }: { open: boolean; role?: Role; onClose: () => void }) {
@@ -54,38 +79,41 @@ function RoleDialog({ open, role, onClose }: { open: boolean; role?: Role; onClo
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{role ? 'Edit Role' : 'Add Role'}</DialogTitle>
-      <DialogContent dividers>
+      <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {locked && <Alert severity="info" sx={{ mb: 2 }}>System roles keep their name and type; only permissions can change.</Alert>}
-        <Typography variant="body2" color="text.secondary">Role Type</Typography>
-        <RadioGroup row value={roleType} onChange={(e) => setRoleType(e.target.value as RoleType)} sx={{ mb: 1 }}>
-          <FormControlLabel value="HEAD_OFFICE" control={<Radio size="small" />} disabled={!!role}
-            label={<Box><Typography>Head Office</Typography><Typography variant="caption" color="text.secondary">Administrative roles</Typography></Box>} />
-          <FormControlLabel value="CENTER" control={<Radio size="small" />} disabled={!!role}
-            label={<Box><Typography>{centerLabel}</Typography><Typography variant="caption" color="text.secondary">Premise coaching roles</Typography></Box>} />
-        </RadioGroup>
+        <Typography variant="body2" fontWeight={500} sx={{ mb: 1 }}>Role Type</Typography>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2.5 }}>
+          <TypeCard selected={roleType === 'HEAD_OFFICE'} disabled={!!role} title="Head Office" text="Administrative roles"
+            onClick={() => setRoleType('HEAD_OFFICE')} />
+          <TypeCard selected={roleType === 'CENTER'} disabled={!!role} title={centerLabel} text="Premise coaching roles"
+            onClick={() => setRoleType('CENTER')} />
+        </Stack>
         <TextField label="Role Name" required value={name} disabled={locked} error={!!errors.name} helperText={errors.name}
-          onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 60 }} sx={{ mb: 2 }} />
-        <Typography fontWeight={600} gutterBottom>Permissions</Typography>
-        <Grid container spacing={1}>
-          {MODULES.map((m) => {
-            const mine = access.permissions[m.key] ?? 'NONE';
-            return (
-              <Grid key={m.key} size={12} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography>{m.key === 'CENTER' ? centerLabel : m.label}</Typography>
-                <ToggleButtonGroup size="small" exclusive value={perms[m.key] ?? 'NONE'}
-                  onChange={(_, v: AccessLevel | null) => v && setPerms({ ...perms, [m.key]: v })}>
-                  {(['NONE', 'VIEW', 'MANAGE'] as AccessLevel[]).map((l) => (
-                    // You can't grant more than you have (the server enforces this too).
-                    <ToggleButton key={l} value={l} disabled={rank[l] > rank[mine]} sx={{ px: 1.5 }}>
-                      {l === 'NONE' ? 'None' : l === 'VIEW' ? 'View' : 'Manage'}
-                    </ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
-              </Grid>
-            );
-          })}
-        </Grid>
+          onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 60 }} sx={{ mb: 3 }} />
+        <Typography variant="body2" fontWeight={500} sx={{ mb: 1 }}>Permissions</Typography>
+        <Box sx={{ border: `1px solid ${BRAND.border}`, borderRadius: 2, overflow: 'hidden' }}>
+          <Table size="small">
+            <TableHead><TableRow><TableCell>Module</TableCell><TableCell align="right">Access</TableCell></TableRow></TableHead>
+            <TableBody>
+              {MODULES.map((m) => {
+                const mine = access.permissions[m.key] ?? 'NONE';
+                // You can't grant more than you have (the server enforces this too).
+                const options = (['NONE', 'VIEW', 'MANAGE'] as AccessLevel[])
+                  .filter((l) => rank[l] <= rank[mine] || l === (perms[m.key] ?? 'NONE'))
+                  .map((l) => ({ value: l, label: l === 'NONE' ? 'None' : l === 'VIEW' ? 'View' : 'Manage' }));
+                return (
+                  <TableRow key={m.key}>
+                    <TableCell>{m.key === 'CENTER' ? centerLabel : m.label}</TableCell>
+                    <TableCell align="right">
+                      <Segmented value={perms[m.key] ?? 'NONE'} options={options} onChange={(v) => setPerms({ ...perms, [m.key]: v })} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
@@ -102,13 +130,12 @@ export function RolesPage() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
   const [dialog, setDialog] = useState<{ open: boolean; role?: Role }>({ open: false });
   const [del, setDel] = useState<RoleSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useQuery({
-    queryKey: ['roles', orgId, q, page, size],
-    queryFn: () => api.get<Page<RoleSummary>>(`/orgs/${orgId}/roles`, { search: q, page, size }),
+    queryKey: ['roles', orgId, q, page, PAGE_SIZE],
+    queryFn: () => api.get<Page<RoleSummary>>(`/orgs/${orgId}/roles`, { search: q, page, size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
   const remove = useMutation({
@@ -123,26 +150,52 @@ export function RolesPage() {
 
   return (
     <>
-      <PageHeader title="Roles" actions={<>
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(0); }} />
-        {manage && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true })}>Add Role</Button>}
-      </>} />
+      <PageHeader title="Roles" subtitle="Manage user roles and access across the platform" />
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
-      <Panel>
+      <TableCard
+        search={search}
+        onSearch={(v) => { setSearch(v); setPage(0); }}
+        onAdd={manage ? () => setDialog({ open: true }) : undefined}
+        addLabel="Add Role"
+        footer={<SquarePagination page={page} size={PAGE_SIZE} total={list.data?.total ?? 0} onPage={setPage} />}
+      >
         {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text="No roles found." /> : (
-          <Table size="small">
-            <TableHead><TableRow><TableCell>Role Name</TableCell><TableCell>Role Type</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+          <Table>
+            <TableHead><TableRow>
+              <TableCell sx={{ pl: 4 }}>Role</TableCell>
+              <TableCell align="center">Type</TableCell>
+              <TableCell>Description</TableCell>
+              <TableCell align="center" sx={{ width: 140 }}>Actions</TableCell>
+            </TableRow></TableHead>
             <TableBody>
               {list.data.items.map((r) => (
                 <TableRow key={r.id} hover>
-                  <TableCell>{r.name} {r.systemRole && <Chip size="small" label="System" sx={{ ml: 1 }} />}</TableCell>
-                  <TableCell>{roleTypeLabel(r.roleType, centerLabel)}</TableCell>
-                  <TableCell align="right">
+                  <TableCell sx={{ pl: 4 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <span>{r.name}</span>
+                      {r.systemRole && (
+                        <Tooltip title="System role"><LockOutlinedIcon sx={{ fontSize: 16, color: BRAND.muted }} aria-label="System role" /></Tooltip>
+                      )}
+                    </Stack>
+                  </TableCell>
+                  <TableCell align="center"><TypeChip label={roleTypeLabel(r.roleType, centerLabel)} tone={roleTypeTone(r.roleType)} /></TableCell>
+                  <TableCell sx={{ color: 'text.secondary' }}>
+                    {r.systemRole ? 'System role — its name and type are fixed.' : `Custom ${roleTypeLabel(r.roleType, centerLabel).toLowerCase()} role.`}
+                  </TableCell>
+                  <TableCell align="center">
                     {manage && r.roleType !== 'STUDENT' && (
-                      <Tooltip title="Edit"><IconButton size="small" onClick={() => edit(r)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title="Edit">
+                        <IconButton size="small" aria-label={`Edit ${r.name}`} onClick={() => edit(r)} sx={{ color: BRAND.primary }}>
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     )}
                     {manage && !r.systemRole && (
-                      <Tooltip title="Delete"><IconButton size="small" onClick={() => setDel(r)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title="Delete">
+                        <IconButton size="small" aria-label={`Delete ${r.name}`} onClick={() => setDel(r)} sx={{ color: BRAND.red, ml: 1 }}>
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     )}
                   </TableCell>
                 </TableRow>
@@ -150,9 +203,7 @@ export function RolesPage() {
             </TableBody>
           </Table>
         )}
-        <TablePagination component="div" count={list.data?.total ?? 0} page={page} rowsPerPage={size} rowsPerPageOptions={[5, 10, 20]}
-          onPageChange={(_, p) => setPage(p)} onRowsPerPageChange={(e) => { setSize(parseInt(e.target.value, 10)); setPage(0); }} />
-      </Panel>
+      </TableCard>
       <RoleDialog open={dialog.open} role={dialog.role} onClose={() => setDialog({ open: false })} />
       <ConfirmDialog open={!!del} title="Delete role" danger confirmLabel="Delete" text={`Delete the role "${del?.name}"?`}
         onClose={() => setDel(null)} onConfirm={() => del && remove.mutateAsync(del)} />

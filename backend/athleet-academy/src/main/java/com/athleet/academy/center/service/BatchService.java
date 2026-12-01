@@ -132,9 +132,11 @@ public class BatchService {
         }
         Set<UUID> coaches = r.coachUserIds() == null ? Set.of() : r.coachUserIds();
         if (!coaches.isEmpty()) {
-            List<UUID> valid = memberships.userIdsInOrganization(orgId, MembershipStatus.ACTIVE, coaches);
+            // A coach must be able to see the batch: class-restricted staff only see their own class's batches.
+            List<UUID> valid = memberships.userIdsForCenter(orgId, b.getCenterId(), MembershipStatus.ACTIVE, coaches);
             if (valid.size() != coaches.size()) {
-                throw new BusinessRuleException("INVALID_COACH", "Coaches must be active staff of this academy.");
+                throw new BusinessRuleException("INVALID_COACH",
+                        "Coaches must be active head-office staff or staff assigned to this class.");
             }
         }
         b.setStartDate(r.startDate());

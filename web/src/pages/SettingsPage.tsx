@@ -1,19 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
-  Alert, Button, Card, CardContent, FormControlLabel, Grid2 as Grid, List, ListItemButton, ListItemText, MenuItem, Stack, Switch,
-  TextField, Typography,
+  Alert, Button, ButtonBase, FormControlLabel, Grid2 as Grid, MenuItem, Stack, Switch, TextField,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
+import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { useOrg } from '../org/OrgContext';
-import { PageHeader } from '../components/common';
+import { HeaderButton, PageHeader, Panel, SectionCard } from '../components/common';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import { useNavigate } from 'react-router-dom';
+import { BRAND } from '../theme';
 import type { AttendanceConfig, StudentConfig } from '../api/types';
 import { Loading } from '../App';
 
-const SECTIONS = [
-  'Branding Preference', 'Mobile Apps', 'Notifications', 'Social Media Handles', 'Terms & Conditions',
-  'Dashboard Configuration', 'Attendance Configuration', 'Fee Settings', 'Cascade Activities', 'Activity Categories',
-  'Competition / Rank Master', 'Player Unique ID Auto-generation', 'Student Rating Categories',
+/** Common choices; the academy's saved currency is always offered too (the API accepts any 3-letter ISO code). */
+const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
+
+type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE';
+
+/** Only the sections the backend supports today; others are added as their APIs land. */
+const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
+  { key: 'BRANDING', label: 'Branding Preference', icon: <PaletteOutlinedIcon /> },
+  { key: 'UNIQUE_ID', label: 'Player Unique ID', icon: <BadgeOutlinedIcon /> },
+  { key: 'ATTENDANCE', label: 'Attendance Configuration', icon: <EventAvailableOutlinedIcon /> },
 ];
 
 function AttendanceConfigForm({ manage }: { manage: boolean }) {
@@ -102,7 +114,8 @@ export function SettingsPage() {
   const qc = useQueryClient();
   const org = access.organization;
   const manage = can('SETTINGS', 'MANAGE');
-  const [section, setSection] = useState(SECTIONS[0]);
+  const navigate = useNavigate();
+  const [section, setSection] = useState<SectionKey>('BRANDING');
   const [v, setV] = useState({ centerLabel: org.centerLabel, currency: org.currency, dateFormat: org.dateFormat });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -116,35 +129,38 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" />
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card variant="outlined">
-            <List dense>
-              {SECTIONS.map((s) => (
-                <ListItemButton key={s} selected={s === section} onClick={() => setSection(s)}>
-                  <ListItemText primary={s} />
-                </ListItemButton>
-              ))}
-            </List>
-          </Card>
+      <PageHeader title="Settings" subtitle="Configure how your academy works"
+        actions={<HeaderButton icon={<StorefrontOutlinedIcon />} onClick={() => navigate('../profile', { relative: 'path' })}>Academy Profile</HeaderButton>} />
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 4, lg: 3 }}>
+          <Panel sx={{ p: 1.5 }}>
+            <Stack spacing={0.75} component="nav" aria-label="Settings sections">
+              {SECTIONS.map((s) => {
+                const on = s.key === section;
+                return (
+                  <ButtonBase key={s.key} onClick={() => setSection(s.key)} aria-current={on ? 'page' : undefined}
+                    sx={{
+                      justifyContent: 'flex-start', gap: 1.5, px: 2, py: 1.25, borderRadius: '6px', fontSize: 14, textAlign: 'left',
+                      bgcolor: on ? BRAND.primary : 'transparent', color: on ? '#fff' : BRAND.text,
+                      '& svg': { fontSize: 20 }, '&:hover': { bgcolor: on ? BRAND.primary : alpha(BRAND.primary, 0.06) },
+                    }}>
+                    {s.icon}{s.label}
+                  </ButtonBase>
+                );
+              })}
+            </Stack>
+          </Panel>
         </Grid>
-        <Grid size={{ xs: 12, md: 8 }}>
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6" gutterBottom>{section}</Typography>
-              {section === 'Attendance Configuration' ? <AttendanceConfigForm manage={manage} />
-                : section === 'Player Unique ID Auto-generation' ? <UniqueIdForm manage={manage} />
-                : section !== 'Branding Preference' ? (
-                <Alert severity="info">
-                  {section === 'Fee Settings' ? 'Fees are scheduled for the final phase.' : 'This setting will be added in a later phase.'}
-                </Alert>
-              ) : (
+        <Grid size={{ xs: 12, md: 8, lg: 9 }}>
+          <SectionCard title={SECTIONS.find((s) => s.key === section)!.label}>
+              {section === 'ATTENDANCE' ? <AttendanceConfigForm manage={manage} />
+                : section === 'UNIQUE_ID' ? <UniqueIdForm manage={manage} />
+                : (
                 <Grid container spacing={2}>
                   {msg && <Grid size={12}><Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Alert></Grid>}
                   <Grid size={{ xs: 12, sm: 4 }}>
                     <TextField select label="Currency" value={v.currency} disabled={!manage} onChange={(e) => setV({ ...v, currency: e.target.value })}>
-                      {['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'].map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                      {[...new Set([...CURRENCIES, org.currency])].map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
                     </TextField>
                   </Grid>
                   <Grid size={{ xs: 12, sm: 4 }}>
@@ -160,8 +176,7 @@ export function SettingsPage() {
                   {manage && <Grid size={12}><Button variant="contained" disabled={save.isPending} onClick={() => save.mutate()}>Save</Button></Grid>}
                 </Grid>
               )}
-            </CardContent>
-          </Card>
+          </SectionCard>
         </Grid>
       </Grid>
     </>

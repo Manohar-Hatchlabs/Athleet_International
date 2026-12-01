@@ -14,6 +14,7 @@ import { ClassesPage } from './pages/ClassesPage';
 import { RolesPage } from './pages/RolesPage';
 import { StaffPage } from './pages/StaffPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { AcademyProfilePage } from './pages/AcademyProfilePage';
 import { AttendancePage } from './pages/AttendancePage';
 import { ComingSoonPage } from './pages/ComingSoonPage';
 
@@ -50,6 +51,7 @@ export function App() {
         <Route path="roles" element={<RolesPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="profile" element={<AcademyProfilePage />} />
         <Route path="soon/:module" element={<ComingSoonPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/organizations" replace />} />

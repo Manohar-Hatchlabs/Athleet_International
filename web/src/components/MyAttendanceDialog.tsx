@@ -8,7 +8,6 @@ import { api, errorMessage } from '../api/client';
 import type { FileResponse, MyDay } from '../api/types';
 import { useOrg } from '../org/OrgContext';
 import { Loading } from '../App';
-import { fmtTime } from '../pages/attendance/shared';
 
 function deviceId() {
   let id = localStorage.getItem('athleet.deviceId');
@@ -36,7 +35,7 @@ function currentPosition(): Promise<{ latitude: number; longitude: number; accur
 }
 
 export function MyAttendanceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { orgId } = useOrg();
+  const { orgId, fmtDate, fmtDateTime } = useOrg();
   const qc = useQueryClient();
   const base = `/orgs/${orgId}/attendance/staff`;
   const [selfie, setSelfie] = useState<File | null>(null);
@@ -89,13 +88,13 @@ export function MyAttendanceDialog({ open, onClose }: { open: boolean; onClose: 
 
   return (
     <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
-      <DialogTitle>My attendance{d ? ` · ${d.date}` : ''}</DialogTitle>
+      <DialogTitle>My attendance{d ? ` · ${fmtDate(d.date)}` : ''}</DialogTitle>
       <DialogContent>
         {today.isLoading ? <Loading /> : !d ? (today.isError ? <Alert severity="error">{errorMessage(today.error)}</Alert> : null) : (
           <Stack spacing={2} sx={{ mt: 1 }}>
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
             <Alert severity={open_ ? 'success' : 'info'}>
-              {open_ ? `You are punched in since ${fmtTime(open_.inAt)}.` : 'You are not punched in.'}
+              {open_ ? `You are punched in since ${fmtDateTime(open_.inAt)}.` : 'You are not punched in.'}
             </Alert>
             <Stack spacing={1}>
               <Typography variant="body2">
@@ -114,7 +113,7 @@ export function MyAttendanceDialog({ open, onClose }: { open: boolean; onClose: 
                 <TableHead><TableRow><TableCell>In</TableCell><TableCell>Out</TableCell><TableCell>Tasks</TableCell></TableRow></TableHead>
                 <TableBody>
                   {d.shifts.map((s) => (
-                    <TableRow key={s.id}><TableCell>{fmtTime(s.inAt)}</TableCell><TableCell>{fmtTime(s.outAt)}</TableCell><TableCell>{s.tasks ?? '—'}</TableCell></TableRow>
+                    <TableRow key={s.id}><TableCell>{fmtDateTime(s.inAt)}</TableCell><TableCell>{fmtDateTime(s.outAt)}</TableCell><TableCell>{s.tasks ?? '—'}</TableCell></TableRow>
                   ))}
                 </TableBody>
               </Table>

@@ -279,6 +279,10 @@ public class SessionAttendanceService {
         if (batch.getStatus() != ActiveStatus.ACTIVE) {
             throw new BusinessRuleException("BATCH_INACTIVE", "This batch is not active.");
         }
+        // An inactive class is not listed for marking (BatchRepository.scheduledOn), so refuse it here too.
+        if (centers.findById(batch.getCenterId()).map(c -> c.getStatus() != ActiveStatus.ACTIVE).orElse(true)) {
+            throw new BusinessRuleException("CENTER_INACTIVE", "This class is not active.");
+        }
         if ((batch.getStartDate() != null && date.isBefore(batch.getStartDate()))
                 || (batch.getEndDate() != null && date.isAfter(batch.getEndDate()))) {
             throw new BusinessRuleException("OUTSIDE_BATCH_DATES", "This date is outside the batch's start and end dates.");

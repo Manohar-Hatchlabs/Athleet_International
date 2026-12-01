@@ -3,12 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { AccessLevel, AppModule, MyAccess } from '../api/types';
+import { formatDate, formatDateTime } from './dates';
 
 interface OrgState {
   orgId: string;
   access: MyAccess;
   can: (module: AppModule, level?: AccessLevel) => boolean;
   centerLabel: string;
+  /** Dates and date-times in the academy's chosen format (Settings > Branding > Date format). Empty values become "-". */
+  fmtDate: (value?: string | null) => string;
+  fmtDateTime: (value?: string | null) => string;
 }
 
 const OrgContext = createContext<OrgState | null>(null);
@@ -26,9 +30,12 @@ export function useMyAccess(orgId: string | undefined) {
 export function OrgProvider({ access, children }: { access: MyAccess; children: ReactNode }) {
   const can = (module: AppModule, level: AccessLevel = 'VIEW') =>
     RANK[access.permissions[module] ?? 'NONE'] >= RANK[level];
+  const fmt = access.organization.dateFormat;
+  const fmtDate = (v?: string | null) => formatDate(v, fmt) || '-';
+  const fmtDateTime = (v?: string | null) => formatDateTime(v, fmt) || '-';
   return (
     <OrgContext.Provider
-      value={{ orgId: access.organization.id, access, can, centerLabel: access.organization.centerLabel || 'Center' }}
+      value={{ orgId: access.organization.id, access, can, centerLabel: access.organization.centerLabel || 'Center', fmtDate, fmtDateTime }}
     >
       {children}
     </OrgContext.Provider>

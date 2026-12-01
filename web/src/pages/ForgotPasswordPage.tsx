@@ -31,7 +31,7 @@ export function ForgotPasswordPage() {
             {error && <Alert severity="error">{error}</Alert>}
             <TextField label="Email / Mobile" required autoFocus value={identifier}
               onChange={(e) => setIdentifier(e.target.value)} inputProps={{ maxLength: 254 }} />
-            <Button type="submit" variant="contained" disabled={!identifier.trim()}>Send reset link</Button>
+            <Button type="submit" variant="contained" size="large" disabled={!identifier.trim()}>Send reset link</Button>
           </Stack>
         </form>
       )}

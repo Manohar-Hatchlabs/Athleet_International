@@ -1,16 +1,22 @@
 import { useState } from 'react';
-import {
-  Alert, Box, MenuItem, Stack, Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, Tabs, TextField,
-} from '@mui/material';
+import { Alert, Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api, errorMessage } from '../api/client';
 import type { Page, SessionBatch, SessionSummary } from '../api/types';
 import { useOrg } from '../org/OrgContext';
-import { EmptyState, PageHeader, Panel } from '../components/common';
+import { EmptyState, PageHeader, Segmented, SquarePagination, TableCard } from '../components/common';
 import { Loading } from '../App';
 import { SessionDialog } from './attendance/SessionDialog';
 import { StaffInOut } from './attendance/StaffInOut';
 import { CenterSelect, StatusChip, today } from './attendance/shared';
+import { BRAND } from '../theme';
+
+const PAGE_SIZE = 10;
+
+/** Green / red numbers for present / absent counts. */
+export function Count({ n, tone }: { n: number | string; tone: 'green' | 'red' }) {
+  return <Box component="span" sx={{ fontWeight: 500, color: tone === 'green' ? BRAND.green : BRAND.red }}>{n}</Box>;
+}
 
 function MarkStudents() {
   const { orgId, access, centerLabel } = useOrg();
@@ -25,35 +31,36 @@ function MarkStudents() {
   });
   return (
     <>
-      <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
-        <TextField type="date" label="Date" value={date} onChange={(e) => setDate(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 180 }} />
-        {allCenters && <CenterSelect orgId={orgId} label={centerLabel} value={centerId} onChange={setCenterId} width={220} />}
-      </Stack>
       {list.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(list.error)}</Alert>}
-      <Panel>
+      <TableCard
+        toolbarLeft={
+          <Stack direction="row" spacing={2}>
+            <TextField type="date" label="Date" value={date} onChange={(e) => setDate(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 180 }} />
+            {allCenters && <CenterSelect orgId={orgId} label={centerLabel} value={centerId} onChange={setCenterId} width={220} />}
+          </Stack>
+        }
+      >
         {list.isLoading ? <Loading /> : !list.data?.length ? <EmptyState text="No batches train on this date." /> : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell>Batch</TableCell><TableCell>{centerLabel}</TableCell><TableCell>Status</TableCell>
-                <TableCell align="right">Present</TableCell><TableCell align="right">Absent</TableCell><TableCell align="right">Students</TableCell>
-              </TableRow></TableHead>
-              <TableBody>
-                {list.data.map((b) => (
-                  <TableRow key={b.batchId} hover sx={{ cursor: 'pointer' }} onClick={() => setOpen({ batchId: b.batchId, date })}>
-                    <TableCell>{b.batchName}</TableCell>
-                    <TableCell>{b.centerName}</TableCell>
-                    <TableCell><StatusChip status={b.status} /></TableCell>
-                    <TableCell align="right">{b.present}</TableCell>
-                    <TableCell align="right">{b.absent}</TableCell>
-                    <TableCell align="right">{b.sessionId ? b.total : '—'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+          <Table>
+            <TableHead><TableRow>
+              <TableCell sx={{ pl: 4 }}>Batch</TableCell><TableCell>{centerLabel}</TableCell><TableCell align="center">Status</TableCell>
+              <TableCell align="center">Present</TableCell><TableCell align="center">Absent</TableCell><TableCell align="center">Students</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {list.data.map((b) => (
+                <TableRow key={b.batchId} hover sx={{ cursor: 'pointer' }} onClick={() => setOpen({ batchId: b.batchId, date })}>
+                  <TableCell sx={{ pl: 4, color: BRAND.primary, fontWeight: 500 }}>{b.batchName}</TableCell>
+                  <TableCell>{b.centerName}</TableCell>
+                  <TableCell align="center"><StatusChip status={b.status} /></TableCell>
+                  <TableCell align="center"><Count n={b.present} tone="green" /></TableCell>
+                  <TableCell align="center"><Count n={b.absent} tone="red" /></TableCell>
+                  <TableCell align="center">{b.sessionId ? b.total : '-'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-      </Panel>
+      </TableCard>
       <SessionDialog batchId={open?.batchId ?? null} date={open?.date ?? date} onClose={() => setOpen(null)} />
     </>
   );
@@ -67,68 +74,68 @@ const FILTERS = {
 } as const;
 
 function Approvals() {
-  const { orgId, centerLabel } = useOrg();
+  const { orgId, centerLabel, fmtDate } = useOrg();
   const [filter, setFilter] = useState<keyof typeof FILTERS>('PENDING');
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
   const [open, setOpen] = useState<SessionSummary | null>(null);
   const list = useQuery({
-    queryKey: ['att-approvals', orgId, filter, page, size],
-    queryFn: () => api.get<Page<SessionSummary>>(`/orgs/${orgId}/attendance/sessions`, { status: FILTERS[filter], page, size }),
+    queryKey: ['att-approvals', orgId, filter, page, PAGE_SIZE],
+    queryFn: () => api.get<Page<SessionSummary>>(`/orgs/${orgId}/attendance/sessions`, { status: FILTERS[filter], page, size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
   return (
     <>
-      <TextField select label="Show" value={filter} onChange={(e) => { setFilter(e.target.value as keyof typeof FILTERS); setPage(0); }} sx={{ width: 180, mb: 2 }}>
-        <MenuItem value="PENDING">Pending</MenuItem>
-        <MenuItem value="APPROVED">Approved</MenuItem>
-        <MenuItem value="REJECTED">Rejected</MenuItem>
-        <MenuItem value="ALL">All</MenuItem>
-      </TextField>
       {list.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(list.error)}</Alert>}
-      <Panel>
+      <TableCard
+        toolbarLeft={
+          <Segmented value={filter} onChange={(v) => { setFilter(v); setPage(0); }} options={[
+            { value: 'PENDING', label: 'Pending' }, { value: 'APPROVED', label: 'Approved' },
+            { value: 'REJECTED', label: 'Rejected' }, { value: 'ALL', label: 'All' },
+          ]} />
+        }
+        footer={<SquarePagination page={page} size={PAGE_SIZE} total={list.data?.total ?? 0} onPage={setPage} />}
+      >
         {list.isLoading ? <Loading /> : !list.data?.items.length ? <EmptyState text="Nothing here." /> : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell>Date</TableCell><TableCell>Batch</TableCell><TableCell>{centerLabel}</TableCell><TableCell>Status</TableCell>
-                <TableCell align="right">Present</TableCell><TableCell align="right">Absent</TableCell>
-              </TableRow></TableHead>
-              <TableBody>
-                {list.data.items.map((s) => (
-                  <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => setOpen(s)}>
-                    <TableCell>{s.date}</TableCell>
-                    <TableCell>{s.batchName}</TableCell>
-                    <TableCell>{s.centerName}</TableCell>
-                    <TableCell><StatusChip status={s.status} /></TableCell>
-                    <TableCell align="right">{s.present}</TableCell>
-                    <TableCell align="right">{s.absent}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
+          <Table>
+            <TableHead><TableRow>
+              <TableCell sx={{ pl: 4 }}>Date</TableCell><TableCell>Batch</TableCell><TableCell>{centerLabel}</TableCell>
+              <TableCell align="center">Status</TableCell><TableCell align="center">Present</TableCell><TableCell align="center">Absent</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {list.data.items.map((s) => (
+                <TableRow key={s.id} hover sx={{ cursor: 'pointer' }} onClick={() => setOpen(s)}>
+                  <TableCell sx={{ pl: 4, whiteSpace: 'nowrap' }}>{fmtDate(s.date)}</TableCell>
+                  <TableCell sx={{ color: BRAND.primary, fontWeight: 500 }}>{s.batchName}</TableCell>
+                  <TableCell>{s.centerName}</TableCell>
+                  <TableCell align="center"><StatusChip status={s.status} /></TableCell>
+                  <TableCell align="center"><Count n={s.present} tone="green" /></TableCell>
+                  <TableCell align="center"><Count n={s.absent} tone="red" /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        <TablePagination component="div" count={list.data?.total ?? 0} page={page} rowsPerPage={size} rowsPerPageOptions={[10, 20, 50]}
-          onPageChange={(_, p) => setPage(p)} onRowsPerPageChange={(e) => { setSize(parseInt(e.target.value, 10)); setPage(0); }} />
-      </Panel>
+      </TableCard>
       <SessionDialog batchId={open?.batchId ?? null} date={open?.date ?? today()} onClose={() => setOpen(null)} />
     </>
   );
 }
 
+type AttTab = 'mark' | 'approvals' | 'staff';
+
 export function AttendancePage() {
   const { can } = useOrg();
   const approver = can('ATTENDANCE_APPROVAL', 'MANAGE');
-  const [tab, setTab] = useState<'mark' | 'approvals' | 'staff'>('mark');
+  const [tab, setTab] = useState<AttTab>('mark');
+  const tabs: { value: AttTab; label: string }[] = [
+    { value: 'mark', label: 'Mark Students' },
+    ...(approver ? [{ value: 'approvals' as const, label: 'Approvals' }] : []),
+    { value: 'staff', label: 'Staff In/Out' },
+  ];
   return (
     <>
-      <PageHeader title="Attendance" />
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
-        <Tab value="mark" label="MARK STUDENTS" />
-        {approver && <Tab value="approvals" label="APPROVALS" />}
-        <Tab value="staff" label="STAFF IN/OUT" />
-      </Tabs>
+      <PageHeader title="Attendance" subtitle="Mark, approve and track attendance"
+        actions={<Segmented value={tab} options={tabs} onChange={setTab} />} />
       {tab === 'mark' && <MarkStudents />}
       {tab === 'approvals' && approver && <Approvals />}
       {tab === 'staff' && <StaffInOut />}
