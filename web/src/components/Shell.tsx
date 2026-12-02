@@ -25,7 +25,9 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { OrgProvider, useMyAccess, useOrgIdParam } from '../org/OrgContext';
 import type { AppModule, MyAccess } from '../api/types';
@@ -59,8 +61,8 @@ function navItems(centerLabel: string): NavItem[] {
     { module: 'REPORTS', label: 'Reports', path: 'soon/reports', icon: <DescriptionOutlinedIcon />, built: false },
     { module: 'REQUEST', label: 'Request', path: 'soon/request', icon: <HandshakeOutlinedIcon />, built: false },
     { module: 'EXPENSE', label: 'Expense', path: 'soon/expense', icon: <AccountBalanceWalletOutlinedIcon />, built: false },
-    { module: 'MESSAGING', label: 'Messaging', path: 'soon/messaging', icon: <ChatBubbleOutlineIcon />, built: false },
-    { module: 'POSTS', label: 'Posts', path: 'soon/posts', icon: <ArticleOutlinedIcon />, built: false },
+    { module: 'MESSAGING', label: 'Messaging', path: 'messaging', icon: <ChatBubbleOutlineIcon />, built: true },
+    { module: 'POSTS', label: 'Posts', path: 'posts', icon: <ArticleOutlinedIcon />, built: true },
     { module: 'ASSESSMENT', label: 'Assessment', path: 'soon/assessment', icon: <AssignmentTurnedInOutlinedIcon />, built: false },
     { module: 'COACHING_DRILLS', label: 'Coaching Drills', path: 'soon/coaching-drills', icon: <SportsOutlinedIcon />, built: false },
   ];
@@ -132,6 +134,11 @@ function Layout({ access }: { access: MyAccess }) {
   const allowed = (m: AppModule) => rank[access.permissions[m] ?? 'NONE'] >= 1;
   const items = navItems(org.centerLabel || 'Center').filter((i) => !i.built || allowed(i.module));
   const doLogout = () => logout().then(() => navigate('/login'));
+  const unreadQuery = useQuery({
+    queryKey: ['messaging-unread', org.id],
+    queryFn: () => api.get<{ unreadCount: number }>(`/orgs/${org.id}/messaging/unread-count`),
+    enabled: allowed('MESSAGING'),
+  });
 
   // The only global search the backend offers is the student list search.
   const submitSearch = (e: FormEvent) => {
@@ -158,7 +165,9 @@ function Layout({ access }: { access: MyAccess }) {
           <Stack direction="row" spacing={{ xs: 0, sm: 1.5 }} alignItems="center">
             {allowed('STUDENT') && <TopIcon title="Search students" onClick={(e) => setSearchEl(e.currentTarget)}><SearchIcon /></TopIcon>}
             {allowed('SETTINGS') && <TopIcon title="Settings" onClick={() => navigate('settings')}><SettingsOutlinedIcon /></TopIcon>}
-            <TopIcon title="Notifications" onClick={(e) => setBellEl(e.currentTarget)}><NotificationsNoneOutlinedIcon /></TopIcon>
+            <TopIcon title="Notifications" badge={unreadQuery.data?.unreadCount} onClick={(e) => setBellEl(e.currentTarget)}>
+              <NotificationsNoneOutlinedIcon />
+            </TopIcon>
             <IconButton onClick={(e) => setMenuEl(e.currentTarget)} aria-label="Account menu" sx={{ p: 0.5 }}>
               <Avatar sx={{ width: 40, height: 40, bgcolor: BRAND.primary, fontSize: 16, fontWeight: 700 }}>
                 {(user?.firstName?.[0] ?? '?').toUpperCase()}
@@ -185,8 +194,20 @@ function Layout({ access }: { access: MyAccess }) {
           <Typography fontWeight={700}>Notifications</Typography>
           <Underline width={28} sx={{ mt: 0.5 }} />
         </Box>
-        {/* There is no notifications API yet (roadmap Phase 3), so say so rather than imply an empty inbox. */}
-        <EmptyState text="Notifications are coming soon (Phase 3)." icon={<NotificationsNoneOutlinedIcon />} />
+        {allowed('MESSAGING') ? (
+          <Box sx={{ p: 2.5 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              {unreadQuery.data?.unreadCount
+                ? `You have ${unreadQuery.data.unreadCount} unread message(s).`
+                : 'No unread notifications.'}
+            </Typography>
+            <Button variant="contained" size="small" fullWidth onClick={() => { setBellEl(null); navigate('messaging'); }}>
+              Open Messaging Inbox
+            </Button>
+          </Box>
+        ) : (
+          <EmptyState text="No notifications available." icon={<NotificationsNoneOutlinedIcon />} />
+        )}
       </Popover>
 
       <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}

@@ -44,6 +44,11 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 
     List<Student> findByOrganizationIdAndIdIn(UUID organizationId, Collection<UUID> ids);
 
+    @EntityGraph(attributePaths = "batchIds")
+    List<Student> findByOrganizationIdAndStatus(UUID organizationId, StudentStatus status);
+
+    List<Student> findByOrganizationIdAndCenterIdAndStatus(UUID organizationId, UUID centerId, StudentStatus status);
+
     boolean existsByCenterId(UUID centerId);
 
     @Query("select count(s) > 0 from Student s where :batchId member of s.batchIds and s.status <> com.athleet.academy.student.domain.StudentStatus.DEREGISTERED")

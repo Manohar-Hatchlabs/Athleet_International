@@ -511,3 +511,99 @@ export interface StudentMonth {
 export interface FileResponse {
   id: string;
 }
+
+export type MessageChannel = 'EMAIL' | 'SMS';
+
+export interface NotificationSetting {
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  messageText: string;
+}
+
+export type PostStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type AudienceScope = 'ACADEMY' | 'CENTER' | 'BATCH';
+export type RsvpResponse = 'GOING' | 'MAYBE' | 'NOT_GOING';
+
+export interface RsvpCounts {
+  going: number;
+  maybe: number;
+  notGoing: number;
+}
+
+export interface RsvpAttendee {
+  userId: string;
+  userName: string;
+  response: RsvpResponse;
+  respondedAt: string;
+}
+
+export interface PostSummary {
+  id: string;
+  title: string;
+  content: string;
+  authorName: string;
+  postedDate: string;
+  status: PostStatus;
+  audienceScope: AudienceScope;
+  audienceTargetId?: string;
+  audienceLabel: string;
+  mediaFileId?: string;
+  mediaDownloadUrl?: string;
+  mediaUrl?: string;
+  rsvpEnabled: boolean;
+  rsvpCounts: RsvpCounts;
+  myRsvp?: RsvpResponse;
+  createdAt: string;
+}
+
+export interface PostDetail {
+  post: PostSummary;
+  attendees: RsvpAttendee[];
+}
+
+export type RecipientScope = 'ACADEMY' | 'CENTER' | 'BATCH' | 'STUDENT_STAFF';
+export type DeliveryStatus = 'LOGGED' | 'SENT' | 'FAILED';
+
+export interface MessageTemplate {
+  id: string;
+  name: string;
+  channel: MessageChannel;
+  subject?: string;
+  body: string;
+  active: boolean;
+}
+
+export interface MessageCampaign {
+  id: string;
+  senderName: string;
+  recipientScope: RecipientScope;
+  targetLabel: string;
+  channel: MessageChannel;
+  subject?: string;
+  body: string;
+  recipientCount: number;
+  status: DeliveryStatus;
+  sentAt: string;
+}
+
+export interface InboxMessage {
+  id: string;
+  campaignId: string;
+  senderName: string;
+  channel: MessageChannel;
+  subject?: string;
+  body: string;
+  deliveryStatus: DeliveryStatus;
+  sentAt: string;
+  readAt?: string;
+}
+
+export interface FileUploadResponse {
+  id: string;
+  contentType: string;
+  sizeBytes: number;
+}

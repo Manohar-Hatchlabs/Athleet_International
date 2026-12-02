@@ -101,7 +101,7 @@ export const api = {
   get: <T>(path: string, query?: Query) => request<T>('GET', path, undefined, query),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
-  upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
+  upload: <T>(path: string, form: FormData, query?: Query) => request<T>('POST', path, form, query),
   download: (path: string) => request<Blob>('GET', path),
   del: <T = void>(path: string) => request<T>('DELETE', path),
 };

@@ -2,7 +2,8 @@ package com.athleet.core.storage.domain;
 
 /** Why a file was uploaded. Each purpose gets its own key prefix; later ones (logo, post media) are added here. */
 public enum FilePurpose {
-    ATTENDANCE_SELFIE("attendance-selfie");
+    ATTENDANCE_SELFIE("attendance-selfie"),
+    POST_MEDIA("post-media");
 
     private final String keyPrefix;
 

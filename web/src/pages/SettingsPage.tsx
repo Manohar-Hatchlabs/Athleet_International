@@ -6,6 +6,7 @@ import { alpha } from '@mui/material/styles';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
+import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { useOrg } from '../org/OrgContext';
@@ -15,17 +16,19 @@ import { useNavigate } from 'react-router-dom';
 import { BRAND } from '../theme';
 import type { AttendanceConfig, StudentConfig } from '../api/types';
 import { Loading } from '../App';
+import { NotificationSettingsSection } from './NotificationSettingsSection';
 
 /** Common choices; the academy's saved currency is always offered too (the API accepts any 3-letter ISO code). */
 const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
 
-type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE';
+type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS';
 
 /** Only the sections the backend supports today; others are added as their APIs land. */
 const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
   { key: 'BRANDING', label: 'Branding Preference', icon: <PaletteOutlinedIcon /> },
   { key: 'UNIQUE_ID', label: 'Player Unique ID', icon: <BadgeOutlinedIcon /> },
   { key: 'ATTENDANCE', label: 'Attendance Configuration', icon: <EventAvailableOutlinedIcon /> },
+  { key: 'NOTIFICATIONS', label: 'Notifications', icon: <NotificationsNoneOutlinedIcon /> },
 ];
 
 function AttendanceConfigForm({ manage }: { manage: boolean }) {
@@ -155,6 +158,7 @@ export function SettingsPage() {
           <SectionCard title={SECTIONS.find((s) => s.key === section)!.label}>
               {section === 'ATTENDANCE' ? <AttendanceConfigForm manage={manage} />
                 : section === 'UNIQUE_ID' ? <UniqueIdForm manage={manage} />
+                : section === 'NOTIFICATIONS' ? <NotificationSettingsSection orgId={orgId} manage={manage} />
                 : (
                 <Grid container spacing={2}>
                   {msg && <Grid size={12}><Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Alert></Grid>}
