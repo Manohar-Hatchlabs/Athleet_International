@@ -18,6 +18,8 @@ import { AcademyProfilePage } from './pages/AcademyProfilePage';
 import { AttendancePage } from './pages/AttendancePage';
 import { PostsPage } from './pages/PostsPage';
 import { MessagingPage } from './pages/MessagingPage';
+import { ExpensePage } from './pages/ExpensePage';
+import { RequestPage } from './pages/RequestPage';
 import { ComingSoonPage } from './pages/ComingSoonPage';
 
 export function Loading() {
@@ -54,6 +56,8 @@ export function App() {
         <Route path="staff" element={<StaffPage />} />
         <Route path="messaging" element={<MessagingPage />} />
         <Route path="posts" element={<PostsPage />} />
+        <Route path="request" element={<RequestPage />} />
+        <Route path="expense" element={<ExpensePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="profile" element={<AcademyProfilePage />} />
         <Route path="soon/:module" element={<ComingSoonPage />} />

@@ -607,3 +607,99 @@ export interface FileUploadResponse {
   contentType: string;
   sizeBytes: number;
 }
+
+export type ExpenseStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface Expense {
+  id: string;
+  organizationId: string;
+  centerId?: string;
+  centerName?: string;
+  staffUserId: string;
+  staffName: string;
+  expenseDate: string;
+  title: string;
+  category: string;
+  amount: number;
+  description?: string;
+  receiptFileId?: string;
+  receiptUrl?: string;
+  status: ExpenseStatus;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  rejectionReason?: string;
+  createdAt: string;
+}
+
+export interface ExpenseSummary {
+  pendingCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+  pendingAmount: number;
+  approvedAmount: number;
+  rejectedAmount: number;
+}
+
+export interface ExpenseListResponse {
+  page: Page<Expense>;
+  summary: ExpenseSummary;
+}
+
+export interface StaffOption {
+  id: string;
+  name: string;
+}
+
+export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type DeleteTargetType = 'STUDENT' | 'CENTER' | 'BATCH';
+
+export interface DeleteRequestItem {
+  id: string;
+  organizationId: string;
+  centerId?: string;
+  centerName?: string;
+  targetType: DeleteTargetType;
+  targetId: string;
+  targetLabel: string;
+  reason: string;
+  requestedByUserId: string;
+  requestedByName: string;
+  status: RequestStatus;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt: string;
+}
+
+export interface TargetOption {
+  id: string;
+  label: string;
+}
+
+export interface ItemRequestLine {
+  id: string;
+  item: string;
+  size?: string;
+  qty: number;
+  desc?: string;
+}
+
+export interface ItemRequestItem {
+  id: string;
+  organizationId: string;
+  centerId?: string;
+  centerName?: string;
+  requestFor: string;
+  notes?: string;
+  items: ItemRequestLine[];
+  requestedByUserId: string;
+  requestedByName: string;
+  status: RequestStatus;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt: string;
+}
