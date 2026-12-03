@@ -98,13 +98,21 @@ public class FileService {
     }
 
     /**
-     * Drill pictures belong to whoever may change drills (head office, which includes that of the primary academy and
-     * platform admins working inside an affiliate). Everything else is uploaded by a member of the academy's own staff.
+     * A file may be uploaded by whoever may create the record that will claim it, so head office of the primary academy
+     * and platform admins can upload inside an affiliate. A selfie is different: a punch belongs to a person's own staff
+     * membership in this academy.
      */
     private UUID uploader(UUID orgId, FilePurpose purpose) {
-        if (purpose != FilePurpose.DRILL_MEDIA) {
-            return access.requireStaff(orgId).userId();
-        }
+        return switch (purpose) {
+            case ATTENDANCE_SELFIE -> access.requireStaff(orgId).userId();
+            case POST_MEDIA -> access.require(orgId, AppModule.POSTS, AccessLevel.MANAGE).userId();
+            case EXPENSE_RECEIPT -> access.require(orgId, AppModule.EXPENSE, AccessLevel.MANAGE).userId();
+            case DRILL_MEDIA -> drillEditor(orgId);
+        };
+    }
+
+    /** Drills are academy-wide, so only head office may add their pictures. */
+    private UUID drillEditor(UUID orgId) {
         OrgAccess a = access.require(orgId, AppModule.COACHING_DRILLS, AccessLevel.MANAGE);
         if (!a.allCenters()) {
             throw new ForbiddenException("Only head office can add drill pictures.");

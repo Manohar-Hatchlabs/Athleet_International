@@ -34,7 +34,7 @@ Attendance (Phase 1: backend smoke-tested through the API, screens built and che
 | Staff attendance | Self punch in/out (web or Staff app, `clientId` makes retries safe), selfie, tasks on out, geofence distance recorded and flagged (never blocks), supervisor add / correct with a reason |
 | Configuration | Attendance Configuration per organization: mandatory selfie, tasks with out punch, device info in reports, backdate / forward-date window |
 | Reports (API) | Live attendance (per academy or class), tracker grid (staff or students, max 31 days), one student's month |
-| File storage | Core `FileStorage` (local disk in dev, S3 later), validated and re-encoded uploads (EXIF stripped), short-lived signed download links |
+| File storage | Core `FileStorage` (local disk in dev, S3 later), validated and re-encoded uploads (EXIF stripped), short-lived signed download links. Whoever may create the record may upload its file (post picture: Posts manage; receipt: Expense manage; drill picture: head office with Coaching Drills manage), including head office of the primary academy inside an affiliate; a selfie needs the person's own staff membership there |
 
 Known gaps in the screens: a Center Manager cannot pick a person for "Add shift" because the staff list needs Staff access
 (an attendance-scoped staff list would fix it), and the selfie is a plain file input (the mobile apps do the real camera capture).
@@ -342,9 +342,6 @@ extensions, exemptions, sales orders, EMI, revenue share, session-based billing 
   (or a CI job against a throw-away database) is the quickest way to protect Phases 1 and 2 from regressions.
 - **Pre-commit state**: Phase 2C, the attendance-draft fix and the hardening pass are uncommitted on `main`; commit them
   (suggested: one commit per sub-phase or one for Phase 2C plus fixes) before starting Phase 3.
-- **Post pictures and expense receipts from head office inside an affiliate**: someone whose head-office role comes from
-  the primary academy, with no membership of their own in the affiliate, can create posts and claims there but the upload
-  is refused (`NOT_STAFF`). Drill pictures are not affected.
 - **Email/SMS are not wired**: messages are only logged (dev) or dropped. Needed before invites and resets work outside dev.
 - **Rate limiting is in-process**; move it to a shared store before running more than one backend instance.
 - **Deployment**: no production environment, hosting or backup plan defined yet.
