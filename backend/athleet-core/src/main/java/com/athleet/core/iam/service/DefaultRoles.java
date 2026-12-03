@@ -33,9 +33,9 @@ public class DefaultRoles {
         Role owner = role(orgId, OWNER, RoleType.HEAD_OFFICE, true, AccessService.allManage());
         Map<AppModule, AccessLevel> admin = AccessService.allManage();
         Map<AppModule, AccessLevel> manager = perms(MANAGE, DASHBOARD, STUDENT, CENTER, STAFF, REPORTS, REQUEST, EXPENSE,
-                MESSAGING, POSTS, ASSESSMENT, COACHING_DRILLS, ATTENDANCE, ATTENDANCE_APPROVAL);
+                MESSAGING, POSTS, ASSESSMENT, COACHING_DRILLS, ATTENDANCE, ATTENDANCE_APPROVAL, FEES);
         Map<AppModule, AccessLevel> centerManager = perms(MANAGE, STUDENT, REQUEST, EXPENSE, MESSAGING, POSTS, ASSESSMENT,
-                COACHING_DRILLS, ATTENDANCE, ATTENDANCE_APPROVAL);
+                COACHING_DRILLS, ATTENDANCE, ATTENDANCE_APPROVAL, FEES);
         centerManager.put(DASHBOARD, VIEW);
         centerManager.put(CENTER, VIEW);
         centerManager.put(REPORTS, VIEW);

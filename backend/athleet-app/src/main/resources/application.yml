@@ -21,7 +21,7 @@ spring:
         order_updates: true
         default_batch_fetch_size: 50
   flyway:
-    locations: classpath:db/migration/core,classpath:db/migration/academy
+    locations: classpath:db/migration/core,classpath:db/migration/academy,classpath:db/migration/fees
   servlet:
     multipart:
       max-file-size: 5MB
@@ -74,6 +74,11 @@ athleet:
     web-base-url: ${WEB_BASE_URL}
   messaging:
     provider: ${MESSAGING_PROVIDER:none}
+  payments:
+    provider: ${PAYMENT_PROVIDER:placeholder}
+    razorpay-key-id: ${RAZORPAY_KEY_ID:}
+    razorpay-key-secret: ${RAZORPAY_KEY_SECRET:}
+    razorpay-webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
   storage:
     provider: ${STORAGE_PROVIDER:none}
     local-root: ${STORAGE_LOCAL_ROOT:}

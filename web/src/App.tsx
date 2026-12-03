@@ -30,6 +30,7 @@ import { ReportsPage } from './pages/assessment/ReportsPage';
 import { ReportDetailPage } from './pages/assessment/ReportDetailPage';
 import { CoachingDrillsPage } from './pages/drills/CoachingDrillsPage';
 import { DrillDetailPage } from './pages/drills/DrillDetailPage';
+import { FeesPage } from './pages/FeesPage';
 
 export function Loading() {
   return (
@@ -77,6 +78,7 @@ export function App() {
         <Route path="reports/assessments/:assessmentId" element={<ReportDetailPage />} />
         <Route path="coaching-drills" element={<CoachingDrillsPage />} />
         <Route path="coaching-drills/:drillId" element={<DrillDetailPage />} />
+        <Route path="fees" element={<FeesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="profile" element={<AcademyProfilePage />} />
         <Route path="soon/:module" element={<ComingSoonPage />} />

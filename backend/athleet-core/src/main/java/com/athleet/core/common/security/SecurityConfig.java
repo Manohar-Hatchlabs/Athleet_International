@@ -55,7 +55,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.POST,
                             "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
-                            "/api/v1/auth/forgot-password", "/api/v1/auth/set-password").permitAll();
+                            "/api/v1/auth/forgot-password", "/api/v1/auth/set-password",
+                            "/api/v1/webhooks/razorpay").permitAll();
                     a.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
                     // Signed download links: the HMAC signature and expiry in the URL are the authorization.
                     a.requestMatchers(HttpMethod.GET, "/api/v1/files/signed/*").permitAll();

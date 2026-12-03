@@ -9,6 +9,7 @@ import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlin
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import CallSplitOutlinedIcon from '@mui/icons-material/CallSplitOutlined';
+import CurrencyRupeeOutlinedIcon from '@mui/icons-material/CurrencyRupeeOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { useOrg } from '../org/OrgContext';
@@ -22,11 +23,12 @@ import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { isPrimaryView } from '../components/Shell';
 import { CategorySettings } from './drills/CategorySettings';
 import { CascadeSettings } from './drills/CascadeSettings';
+import { FeeSettingsSection } from './FeeSettingsSection';
 
 /** Common choices; the academy's saved currency is always offered too (the API accepts any 3-letter ISO code). */
 const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
 
-type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE';
+type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE' | 'FEES';
 
 /** Only the sections the backend supports today; others are added as their APIs land. */
 const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
@@ -34,6 +36,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
   { key: 'UNIQUE_ID', label: 'Player Unique ID', icon: <BadgeOutlinedIcon /> },
   { key: 'ATTENDANCE', label: 'Attendance Configuration', icon: <EventAvailableOutlinedIcon /> },
   { key: 'NOTIFICATIONS', label: 'Notifications', icon: <NotificationsNoneOutlinedIcon /> },
+  { key: 'FEES', label: 'Fee Settings', icon: <CurrencyRupeeOutlinedIcon /> },
   { key: 'CATEGORIES', label: 'Activity Categories', icon: <AccountTreeOutlinedIcon /> },
   { key: 'CASCADE', label: 'Cascade Activities', icon: <CallSplitOutlinedIcon /> },
 ];
@@ -170,6 +173,7 @@ export function SettingsPage() {
               {section === 'ATTENDANCE' ? <AttendanceConfigForm manage={manage} />
                 : section === 'UNIQUE_ID' ? <UniqueIdForm manage={manage} />
                 : section === 'NOTIFICATIONS' ? <NotificationSettingsSection orgId={orgId} manage={manage} />
+                : section === 'FEES' ? <FeeSettingsSection orgId={orgId} manage={manage} />
                 : section === 'CATEGORIES' ? <CategorySettings />
                 : section === 'CASCADE' ? <CascadeSettings />
                 : (

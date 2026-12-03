@@ -65,6 +65,7 @@ function navItems(centerLabel: string): NavItem[] {
     { module: 'POSTS', label: 'Posts', path: 'posts', icon: <ArticleOutlinedIcon />, built: true },
     { module: 'ASSESSMENT', label: 'Assessment', path: 'assessment', icon: <AssignmentTurnedInOutlinedIcon />, built: true },
     { module: 'COACHING_DRILLS', label: 'Coaching Drills', path: 'coaching-drills', icon: <SportsOutlinedIcon />, built: true },
+    { module: 'FEES', label: 'Fees', path: 'fees', icon: <AccountBalanceWalletOutlinedIcon />, built: true },
   ];
 }
 
