@@ -1,30 +1,32 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Card, CardActions, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent,
-  DialogTitle, FormControlLabel, Grid2 as Grid, IconButton, List, ListItem, ListItemText, MenuItem, Pagination,
-  Stack, TextField, Tooltip, Typography,
+  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
+  Grid2 as Grid, IconButton, List, ListItem, ListItemText, MenuItem, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
-import PeopleIcon from '@mui/icons-material/People';
-import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline';
+import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import type {
   AudienceScope, FileUploadResponse, Option, Page, PostDetail, PostStatus, PostSummary, RsvpResponse,
 } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useOrg } from '../org/OrgContext';
-import { ConfirmDialog, PageHeader, SearchBox } from '../components/common';
+import {
+  ConfirmDialog, EmptyState, PageHeader, Segmented, SquarePagination, StatusPill, TableCard, useDebounced, type Tone,
+} from '../components/common';
 import { Loading } from '../App';
+import { BRAND } from '../theme';
+import { today } from './attendance/shared';
 
-const STATUS_COLOR: Record<PostStatus, 'default' | 'success' | 'warning'> = {
-  DRAFT: 'warning',
-  PUBLISHED: 'success',
-  ARCHIVED: 'default',
-};
+const PAGE_SIZE = 10;
+
+const STATUS_LABEL: Record<PostStatus, string> = { DRAFT: 'Draft', PUBLISHED: 'Published', ARCHIVED: 'Archived' };
+const STATUS_TONE: Record<PostStatus, Tone> = { DRAFT: 'orange', PUBLISHED: 'green', ARCHIVED: 'grey' };
+const RSVP_LABEL: Record<RsvpResponse, string> = { GOING: 'Going', MAYBE: 'Maybe', NOT_GOING: 'Not Going' };
 
 interface PostFormState {
   title: string;
@@ -40,15 +42,11 @@ interface PostFormState {
   sendNotification: boolean;
 }
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function emptyForm(centerId?: string): PostFormState {
   return {
     title: '',
     content: '',
-    postedDate: todayIso(),
+    postedDate: today(),
     status: 'PUBLISHED',
     audienceScope: centerId ? 'CENTER' : 'ACADEMY',
     centerId: centerId ?? '',
@@ -56,7 +54,7 @@ function emptyForm(centerId?: string): PostFormState {
     mediaFileId: '',
     mediaUrl: '',
     rsvpEnabled: false,
-    sendNotification: true,
+    sendNotification: false,
   };
 }
 
@@ -293,7 +291,7 @@ function PostDialog({
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="contained" disabled={save.isPending || uploading} onClick={() => save.mutate()}>
-          {editing ? 'Save' : 'Send'}
+          {form.sendNotification && form.status === 'PUBLISHED' ? (editing ? 'Save & Send' : 'Send') : 'Save'}
         </Button>
       </DialogActions>
     </Dialog>
@@ -301,6 +299,7 @@ function PostDialog({
 }
 
 function AttendeesDialog({ orgId, postId, onClose }: { orgId: string; postId: string; onClose: () => void }) {
+  const { fmtDateTime } = useOrg();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['post-detail', orgId, postId],
     queryFn: () => api.get<PostDetail>(`/orgs/${orgId}/posts/${postId}`),
@@ -316,8 +315,8 @@ function AttendeesDialog({ orgId, postId, onClose }: { orgId: string; postId: st
           ) : (
             <List dense>
               {data?.attendees.map((a) => (
-                <ListItem key={a.userId} secondaryAction={<Chip size="small" label={a.response} />}>
-                  <ListItemText primary={a.userName} secondary={new Date(a.respondedAt).toLocaleString()} />
+                <ListItem key={a.userId} secondaryAction={<Chip size="small" label={RSVP_LABEL[a.response]} />}>
+                  <ListItemText primary={a.userName} secondary={fmtDateTime(a.respondedAt)} />
                 </ListItem>
               ))}
             </List>
@@ -332,12 +331,12 @@ function AttendeesDialog({ orgId, postId, onClose }: { orgId: string; postId: st
 }
 
 export function PostsPage() {
-  const { orgId, access, can } = useOrg();
+  const { orgId, access, can, centerLabel, fmtDate } = useOrg();
   const qc = useQueryClient();
   const manage = can('POSTS', 'MANAGE');
-  const centerLabel = access.organization.centerLabel || 'Center';
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('');
+  const debounced = useDebounced(search);
+  const [statusFilter, setStatusFilter] = useState<PostStatus | ''>('');
   const [page, setPage] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<PostSummary | null>(null);
@@ -346,13 +345,14 @@ export function PostsPage() {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['posts', orgId, statusFilter, search, page],
+    queryKey: ['posts', orgId, statusFilter, debounced, page],
     queryFn: () => api.get<Page<PostSummary>>(`/orgs/${orgId}/posts`, {
       status: statusFilter || undefined,
-      search: search || undefined,
+      search: debounced || undefined,
       page,
-      size: 10,
+      size: PAGE_SIZE,
     }),
+    placeholderData: keepPreviousData,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['posts', orgId] });
@@ -364,7 +364,7 @@ export function PostsPage() {
       setFeedback({ ok: true, text: 'Post deleted.' });
       invalidate();
     },
-    onError: (e) => setFeedback({ ok: false, text: errorMessage(e) }),
+    onError: (e) => { setDeleting(null); setFeedback({ ok: false, text: errorMessage(e) }); },
   });
 
   const rsvpMut = useMutation({
@@ -380,123 +380,107 @@ export function PostsPage() {
     onError: (e) => setFeedback({ ok: false, text: errorMessage(e) }),
   });
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  const openCreate = () => { setEditing(null); setDialogOpen(true); };
 
   return (
     <>
-      <PageHeader
-        title="Posts"
-        actions={manage && (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setEditing(null); setDialogOpen(true); }}>
-            Create Post
-          </Button>
-        )}
-      />
-      <Stack spacing={2}>
-        {feedback && <Alert severity={feedback.ok ? 'success' : 'error'} onClose={() => setFeedback(null)}>{feedback.text}</Alert>}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(0); }} />
-          <TextField
-            select
-            label="Status"
-            size="small"
-            sx={{ minWidth: 160 }}
+      <PageHeader title="Posts" subtitle="Share news and announcements with your academy" />
+      {feedback && (
+        <Alert severity={feedback.ok ? 'success' : 'error'} onClose={() => setFeedback(null)} sx={{ mb: 2 }}>{feedback.text}</Alert>
+      )}
+      <TableCard
+        toolbarLeft={
+          <Segmented<PostStatus | ''>
             value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}
-          >
-            <MenuItem value="">All</MenuItem>
-            <MenuItem value="PUBLISHED">Published</MenuItem>
-            <MenuItem value="DRAFT">Draft</MenuItem>
-            <MenuItem value="ARCHIVED">Archived</MenuItem>
-          </TextField>
-        </Stack>
-
-        {isLoading ? <Loading /> : isError ? <Alert severity="error">{errorMessage(error)}</Alert> : (
+            onChange={(v) => { setStatusFilter(v); setPage(0); }}
+            options={[
+              { value: '', label: 'All' },
+              { value: 'PUBLISHED', label: 'Published' },
+              { value: 'DRAFT', label: 'Draft' },
+              { value: 'ARCHIVED', label: 'Archived' },
+            ]}
+          />
+        }
+        search={search}
+        onSearch={(v) => { setSearch(v); setPage(0); }}
+        onAdd={manage ? openCreate : undefined}
+        addLabel="Create Post"
+        footer={data && data.total > 0
+          ? <SquarePagination page={page} size={PAGE_SIZE} total={data.total} onPage={setPage} />
+          : undefined}
+      >
+        {isLoading ? <Loading /> : isError ? <Alert severity="error" sx={{ m: 3 }}>{errorMessage(error)}</Alert> : (
           data?.items.length === 0 ? (
-            <Card variant="outlined"><CardContent><Typography color="text.secondary">No posts found.</Typography></CardContent></Card>
+            <Box sx={{ borderTop: `1px solid ${BRAND.border}` }}><EmptyState text="No posts found." /></Box>
           ) : (
-            <Stack spacing={2}>
-              {data?.items.map((p) => (
-                <Card key={p.id} variant="outlined">
-                  <CardContent>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1} sx={{ mb: 1 }}>
-                      <Box>
-                        <Typography variant="h6" fontWeight={600}>{p.title}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          By {p.authorName} · {p.postedDate} · Audience: {p.audienceLabel}
-                        </Typography>
-                      </Box>
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Chip size="small" label={p.status} color={STATUS_COLOR[p.status]} />
-                        {p.rsvpEnabled && <Chip size="small" variant="outlined" label={`Going: ${p.rsvpCounts.going}`} />}
-                      </Stack>
-                    </Stack>
-                    <Typography sx={{ whiteSpace: 'pre-wrap', mb: 1.5 }}>{p.content}</Typography>
-                    {p.mediaDownloadUrl && (
-                      <Box component="img" src={p.mediaDownloadUrl} alt={p.title}
-                        sx={{ maxHeight: 260, maxWidth: '100%', borderRadius: 1, display: 'block', mb: 1 }} />
-                    )}
-                    {p.mediaUrl && (
-                      <Typography variant="body2">
-                        Media: <a href={p.mediaUrl} target="_blank" rel="noreferrer">{p.mediaUrl}</a>
-                      </Typography>
-                    )}
-                  </CardContent>
-                  <CardActions sx={{ justifyContent: 'space-between', flexWrap: 'wrap', px: 2, pb: 2 }}>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      {p.rsvpEnabled && p.status === 'PUBLISHED' && (
-                        <>
-                          {(['GOING', 'MAYBE', 'NOT_GOING'] as RsvpResponse[]).map((r) => (
-                            <Button
-                              key={r}
-                              size="small"
-                              variant={p.myRsvp === r ? 'contained' : 'outlined'}
-                              onClick={() => rsvpMut.mutate({ postId: p.id, response: r })}
-                            >
-                              {r === 'NOT_GOING' ? 'Not Going' : r === 'GOING' ? 'Going' : 'Maybe'}
-                            </Button>
-                          ))}
-                        </>
-                      )}
+            data?.items.map((p) => (
+              <Box key={p.id} component="article" sx={{ px: 3, py: 2.5, borderTop: `1px solid ${BRAND.border}` }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} spacing={1.5}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 17, fontWeight: 700, color: '#111', wordBreak: 'break-word' }}>{p.title}</Typography>
+                    <Typography sx={{ fontSize: 13, color: BRAND.primary }}>
+                      By {p.authorName} · {fmtDate(p.postedDate)} · Audience: {p.audienceLabel}
+                    </Typography>
+                  </Box>
+                  <StatusPill label={STATUS_LABEL[p.status]} tone={STATUS_TONE[p.status]} />
+                </Stack>
+                <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 14, mt: 1.5 }}>{p.content}</Typography>
+                {p.mediaDownloadUrl && (
+                  <Box component="img" src={p.mediaDownloadUrl} alt={p.title}
+                    sx={{ maxHeight: 260, maxWidth: '100%', borderRadius: 1, display: 'block', mt: 1.5 }} />
+                )}
+                {p.mediaUrl && (
+                  <Typography variant="body2" sx={{ mt: 1, wordBreak: 'break-all' }}>
+                    Media: <a href={p.mediaUrl} target="_blank" rel="noreferrer">{p.mediaUrl}</a>
+                  </Typography>
+                )}
+                {(p.rsvpEnabled || p.canManage) && (
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1} sx={{ mt: 1.5 }}>
+                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                      {p.rsvpEnabled && p.status === 'PUBLISHED' && (['GOING', 'MAYBE', 'NOT_GOING'] as RsvpResponse[]).map((r) => (
+                        <Button
+                          key={r}
+                          size="small"
+                          variant={p.myRsvp === r ? 'contained' : 'outlined'}
+                          onClick={() => rsvpMut.mutate({ postId: p.id, response: r })}
+                        >
+                          {RSVP_LABEL[r]}
+                        </Button>
+                      ))}
                       {p.rsvpEnabled && (
-                        <Button size="small" startIcon={<PeopleIcon />} onClick={() => setAttendeesPostId(p.id)}>
+                        <Button size="small" startIcon={<PeopleOutlineIcon />} onClick={() => setAttendeesPostId(p.id)}>
                           Attendees ({p.rsvpCounts.going + p.rsvpCounts.maybe + p.rsvpCounts.notGoing})
                         </Button>
                       )}
                     </Stack>
-                    {manage && (
-                      <Stack direction="row" spacing={0.5}>
+                    {p.canManage && (
+                      <Stack direction="row" spacing={0.5} sx={{ ml: 'auto' }}>
                         {p.status === 'PUBLISHED' && (
                           <Tooltip title="Send Email/SMS Notification">
                             <IconButton size="small" onClick={() => notifyMut.mutate(p.id)} aria-label="Notify">
-                              <NotificationsActiveIcon fontSize="small" />
+                              <NotificationsActiveOutlinedIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
                         )}
                         <Tooltip title="Edit">
                           <IconButton size="small" onClick={() => { setEditing(p); setDialogOpen(true); }} aria-label="Edit">
-                            <EditIcon fontSize="small" />
+                            <EditOutlinedIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Delete">
                           <IconButton size="small" color="error" onClick={() => setDeleting(p)} aria-label="Delete">
-                            <DeleteIcon fontSize="small" />
+                            <DeleteOutlineIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
                       </Stack>
                     )}
-                  </CardActions>
-                </Card>
-              ))}
-              {totalPages > 1 && (
-                <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                  <Pagination count={totalPages} page={page + 1} onChange={(_, p) => setPage(p - 1)} />
-                </Box>
-              )}
-            </Stack>
+                  </Stack>
+                )}
+              </Box>
+            ))
           )
         )}
-      </Stack>
+      </TableCard>
 
       {dialogOpen && (
         <PostDialog

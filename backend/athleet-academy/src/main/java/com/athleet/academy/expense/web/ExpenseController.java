@@ -84,6 +84,12 @@ public class ExpenseController {
         service.delete(orgId, expenseId);
     }
 
+    @GetMapping("/categories")
+    @Operation(summary = "List the categories offered for an expense claim")
+    public List<String> categories(@PathVariable UUID orgId) {
+        return service.categories(orgId);
+    }
+
     @GetMapping("/staff-options")
     @Operation(summary = "List active staff options for expense filtering and claims")
     public List<StaffOption> staffOptions(@PathVariable UUID orgId) {

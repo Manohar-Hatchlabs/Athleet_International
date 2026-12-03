@@ -21,8 +21,8 @@ Done on `main` (Phase 2 sub-phases 2C and the hardening pass below are finished 
 | Staff | List, invite, edit, role assignment |
 | Classes | Centers ("Class", label configurable), batches with training days, timings, coaches and capacity |
 | Students | Active / Submitted / Inactive tabs, bulk actions (deactivate, activate, deregister) on selected rows, CSV import, add/edit (3 steps: details, up to 3 secondary contacts, address & health incl. kit size), change batches, approve self-registrations, deregister; auto student number. **Profile page** (`/org/:orgId/students/:studentId`, opened from the name or the row menu "Profile"): Details, Contacts, Training (days from the batch slots), Attendance (month view), Injuries and History tabs, plus tag chips. Row menu: Profile, Edit, Batches, Transfer Student (to another academy of the group), Deregistration, Attendance, Tag Student, Injury Log, Student History and ID Card all work |
-| Dashboard | General (Headcount, Utilization) and Attendance (Live, Tracker) tabs. The Performance tab shows an info message |
-| Settings | Branding Preference (center label, currency, date format), Attendance Configuration and Player Unique ID Auto-generation (switch, prefix, "apply to students without one"). Every other settings section is a placeholder |
+| Dashboard | General (Headcount, Utilization) and Attendance (Live, Tracker) tabs. The Performance tab is built in Phase 5C (below) |
+| Settings | Branding Preference (center label, currency, date format), Attendance Configuration and Player Unique ID Auto-generation (switch, prefix, "apply to students without one"), Notifications, Activity Categories and Cascade Activities (Phase 5D). Other Acadware settings sections are not built yet |
 | Web admin | React screens for all of the above, plus the Attendance page (mark students, approvals, staff in/out) and a My attendance punch dialog in the top bar; other sidebar items open a "Coming soon" page (`/org/:orgId/soon/:module`) |
 
 Attendance (Phase 1: backend smoke-tested through the API, screens built and checked in the browser):
@@ -45,6 +45,14 @@ Notes on what "done" means here:
   academy where it was recorded, and a linked app login's membership is not moved.
 - Unique ID auto-generation (prefix + student number) is a per-academy setting; with it on, the Unique ID is not editable.
 - Email/SMS: only `log` and `none` message senders exist (`athleet.messaging.provider`), so nothing is actually sent.
+
+Phase 5 has started (3 Dec 2026, not committed yet):
+
+| Area | What exists |
+|---|---|
+| Assessment | Sidebar item and landing page (two cards and the list of assessments); test bank (list, status filter, search, add / edit / delete, optional sample fitness test) and each test's parameters (area filter, numeric or dropdown, unit, comment rule, "better when", reorder); assessments (dates, tests, batches, assessors) with progress per batch; score sheet per batch (draft, complete, reopen, CSV import); Performance tab on the student profile; Reports / Leaderboards (summary per assessment, score report, leaderboards, norms with grades 1-5, CSV export) |
+| Dashboard → Performance | Assessments completed, students assessed, coverage, average grade by area, top 5 students, completion by class and the leaderboards added to the home page |
+| Coaching Drills | Drill library (category tree filter, status, search, cards), drill page with up to 6 pictures and a video link, add / edit / delete. Settings → Activity Categories (tree, scope, Active switch) and, in the Primary view, Cascade Activities (copy drills, categories or assessment tests to affiliates) |
 
 Not done yet: everything listed in Section 4, plus the items in Section 5.
 
@@ -244,14 +252,70 @@ packages); one new Flyway migration per sub-phase; the layouts are our own becau
 - **Request** (§6): delete requests and expense approvals (approve/reject).
 
 ### Phase 5 — Performance
-- **Assessment** (§9): test bank → parameters (area, unit, numeric/dropdown, comment rule), score entry,
-  reports/leaderboards.
-- **Dashboard → Performance tab**.
-- **Coaching Drills** (§11.8), lesson plans, activity categories, cascade activities.
-- Competition / rank master, student rating categories.
-- **Reports** launcher (§5, §11.9): student, attendance and performance reports with the filters listed in the inventory.
-- Remaining settings: Mobile Apps links, Social Media Handles, Terms & Conditions (versions + acceptance report),
-  Dashboard Configuration, full branding colours.
+Built in eight sub-phases, one at a time (each: build, API check, browser check, tick here, pause for a go-ahead).
+The designs received are tagged to their sub-phase in `docs/designs/phase-5/` (kept out of Git); screens without a
+design follow the current design system.
+
+- [x] **5A — Assessment test bank and parameters** (§9, "Create/View Test"). Migration
+  `V202612030002__assessment_test_bank.sql`; endpoints under `/orgs/{orgId}/assessment` (`tests`, `tests/{id}/parameters`,
+  `parameters/order`, `areas`, `tests/sample`). Viewing needs Assessment view; changing needs Assessment manage **and** a
+  head-office role (class roles read only). Test names are unique per academy, parameter names per test. A numeric
+  parameter needs a unit; a dropdown needs 2-20 different options. Areas are typed freely; one that differs only in
+  case from an area already used in the academy takes that spelling. Checked through the API as Owner, Cluster Manager,
+  Center Manager and Coach (88 checks) and in the browser as Owner and Coach.
+- [x] **5B — Assessments and score entry**. Migration `V202612030003__assessments.sql`; endpoints under
+  `/orgs/{orgId}/assessments` (`options`, `{id}`, `{id}/batches/{batchId}` with `scores`, `complete`, `reopen`,
+  `import`, `import/template`) and `/orgs/{orgId}/students/{studentId}/assessments`. Rules:
+  - Head office creates and changes any assessment. Class roles with Assessment manage create assessments for their own
+    batches and can change those; academy-wide ones are read only for them. They score only their own class.
+  - A batch's sheet is Draft until Completed; only head office reopens it, with a reason. Only completed sheets show in
+    a student's results. Mandatory comments are required at completion, not on a draft.
+  - The assessment date lies inside the assessment's range and not in the future. A student in two batches of one
+    assessment is scored in one of them.
+  - Once in use: a test used by an assessment cannot be deleted; a scored parameter cannot be deleted or change type,
+    and an option someone was given cannot be removed or renamed.
+  - Frequency offers "One Time" only (other values not captured).
+  - Checked through the API as Owner, Cluster Manager, Center Manager and Coach (113 checks) and in the browser as Owner
+    and Coach.
+- [x] **5C — Reports / Leaderboards and Dashboard → Performance tab** (summary screen from the received design; the rest
+  our own layouts). Migration `V202612030004__assessment_norms.sql`; endpoints under `/orgs/{orgId}/assessment`
+  (`reports`, `reports/{id}` with `export`, `home` and `norms`, `leaderboard`, `leaderboard/overall`,
+  `parameters/{id}/norms`) and `/orgs/{orgId}/dashboard/performance`. Reached from the card on the Assessment page and
+  shown under Reports in the sidebar. Rules:
+  - Only completed score sheets count. Class roles see their own class only.
+  - **Norms** belong to a parameter (numeric and ranked only) and apply in every assessment measuring it. Head office
+    changes them. Each band is a gender (or all) and an age range with the result needed for grades 2-5; short of grade 2
+    is grade 1. A band for the gender wins over a band for all; age is the age on the assessment date. A parameter with
+    norms cannot change type or which result is better.
+  - **Overall score** (our own definition): each numeric ranked result becomes a 0-100 percentile within the group shown
+    (100 if alone), then averaged per student; the screen shows how many parameters each student has.
+  - **Add Leaderboard to Home Page** puts the assessment's top 5 on Dashboard → Performance (not limited by the period)
+    and is stored for the future apps. Whoever may change the assessment may set it.
+  - Dashboard → Performance needs Dashboard and Assessment view. "By area" shows the average **grade**, so it needs
+    norms (raw results have different units).
+  - CSV exports guard against spreadsheet formulas.
+  - Checked through the API as Owner, Cluster Manager, Center Manager and Coach, with rankings compared to hand
+    calculations and independent SQL (106 checks), and in the browser as Owner and Coach.
+- [x] **5D — Activity categories, Coaching Drills (§11.8) and Cascade Activities** (our own layouts; no design received).
+  Migration `V202612030005__coaching_drills.sql`; endpoints `/orgs/{orgId}/activity-categories`,
+  `/orgs/{orgId}/coaching-drills` and `/orgs/{orgId}/cascade` (with `options`). Rules:
+  - Drills are academy-wide: Coaching Drills view reads them; changing them needs Coaching Drills manage **and** a
+    head-office role. Drill names are unique per academy; the category is optional; up to 6 pictures; a video is an
+    https link (videos are not uploaded).
+  - Categories: any staff reads; head office with Settings manage changes. Up to 4 levels; names unique under one parent.
+    An inactive category (or anything under it) takes no new drills. A category with sub-categories or drills cannot be
+    deleted. The scope (Staff / Class / Academy) is recorded and shown but restricts nothing yet.
+  - Cascade: head office of the primary academy, with Settings manage and manage on what is copied, into its own
+    affiliates. Copies, not links; same name is skipped and reported. A drill brings its category path and its own copy
+    of the pictures; a category brings its sub-categories; a test brings parameters, options and norms. One request:
+    up to 100 items, 20 academies and 300 pictures.
+  - Checked through the API as Owner, Cluster Manager, Center Manager, Coach and head-office Admin / Manager, with SQL
+    cross-checks (95 checks), and in the browser as Owner and Coach.
+- [ ] **5E — Lesson plans**.
+- [ ] **5F — Competition / Rank Master, competition results and student rating categories**.
+- [ ] **5G — Reports launcher** (§5, §11.9) and reports with CSV export, formula-guarded (designs received).
+- [ ] **5H — Remaining settings**: Mobile Apps links, Social Media Handles, Terms & Conditions (versions + acceptance
+  report), Dashboard Configuration, full branding colours.
 
 ### Phase 6 — Fees (last)
 Do **not** add fee code, tables or endpoints before this phase. First enable "Enable Online Payments of Fees" on one
@@ -269,13 +333,18 @@ extensions, exemptions, sales orders, EMI, revenue share, session-based billing 
 
 - **Not yet captured from Acadware**: bulk import file format (our own CSV template is used meanwhile; the student profile
   and Add Student steps use our own layouts), Dashboard →
-  Performance tab, Assessment reports/leaderboards detail, lesson plans, tournaments, competition tracker, expense
-  approval dialog, request filters. Capture these (structure only) before building the matching screens.
+  Performance tab and the assessment report / leaderboard screens (built in 5C with our own layouts; compare when
+  captured), Coaching Drills, Activity Categories and Cascade Activities (built in 5D with our own layouts, including
+  what the category scope restricts), lesson plans, tournaments, competition tracker, expense approval dialog, request filters. Capture these
+  (structure only) before building the matching screens.
 - **No automated tests or CI yet.** Add them when the team decides to; until then, smoke-test the API and the UI by hand.
   The Phase 2 API end-to-end runner (106 steps) is a Python script kept outside the repo; turning it into repo tests
   (or a CI job against a throw-away database) is the quickest way to protect Phases 1 and 2 from regressions.
 - **Pre-commit state**: Phase 2C, the attendance-draft fix and the hardening pass are uncommitted on `main`; commit them
   (suggested: one commit per sub-phase or one for Phase 2C plus fixes) before starting Phase 3.
+- **Post pictures and expense receipts from head office inside an affiliate**: someone whose head-office role comes from
+  the primary academy, with no membership of their own in the affiliate, can create posts and claims there but the upload
+  is refused (`NOT_STAFF`). Drill pictures are not affected.
 - **Email/SMS are not wired**: messages are only logged (dev) or dropped. Needed before invites and resets work outside dev.
 - **Rate limiting is in-process**; move it to a shared store before running more than one backend instance.
 - **Deployment**: no production environment, hosting or backup plan defined yet.

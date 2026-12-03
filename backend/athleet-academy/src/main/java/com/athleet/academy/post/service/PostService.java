@@ -112,7 +112,7 @@ public class PostService {
         Map<UUID, Map<RsvpResponse, Long>> counts = loadRsvpCounts(postIds);
         Map<UUID, RsvpResponse> myRsvps = loadMyRsvps(postIds, a.userId());
 
-        return PageResponse.of(result, p -> toSummary(p, counts.getOrDefault(p.getId(), Map.of()), myRsvps.get(p.getId())));
+        return PageResponse.of(result, p -> toSummary(a, p, counts.getOrDefault(p.getId(), Map.of()), myRsvps.get(p.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +124,7 @@ public class PostService {
         List<RsvpAttendeeResponse> attendees = rsvps.findByPostIdOrderByRespondedAtDesc(postId).stream()
                 .map(r -> new RsvpAttendeeResponse(r.getUserId(), r.getUserName(), r.getResponse(), r.getRespondedAt()))
                 .toList();
-        return new PostDetailResponse(toSummary(p, counts, myRsvp), attendees);
+        return new PostDetailResponse(toSummary(a, p, counts, myRsvp), attendees);
     }
 
     @Transactional
@@ -144,13 +144,13 @@ public class PostService {
         if (req.sendNotification() && post.getStatus() == PostStatus.PUBLISHED) {
             publishPostNotification(orgId, post);
         }
-        return toSummary(post, Map.of(), null);
+        return toSummary(a, post, Map.of(), null);
     }
 
     @Transactional
     public PostSummaryResponse update(UUID orgId, UUID postId, PostRequest req) {
         OrgAccess a = access.require(orgId, AppModule.POSTS, AccessLevel.MANAGE);
-        Post post = loadScopedPost(orgId, postId, a);
+        Post post = loadManagedPost(orgId, postId, a);
         AudienceTarget audience = resolveAudience(orgId, a, req.audienceScope(), req.audienceTargetId());
         if (req.mediaFileId() != null && !req.mediaFileId().equals(post.getMediaFileId())) {
             files.attach(orgId, req.mediaFileId(), a.userId(), FilePurpose.POST_MEDIA);
@@ -165,13 +165,13 @@ public class PostService {
         }
         Map<RsvpResponse, Long> counts = loadRsvpCounts(List.of(postId)).getOrDefault(postId, Map.of());
         RsvpResponse myRsvp = rsvps.findByPostIdAndUserId(postId, a.userId()).map(PostRsvp::getResponse).orElse(null);
-        return toSummary(post, counts, myRsvp);
+        return toSummary(a, post, counts, myRsvp);
     }
 
     @Transactional
     public void delete(UUID orgId, UUID postId) {
         OrgAccess a = access.require(orgId, AppModule.POSTS, AccessLevel.MANAGE);
-        Post post = loadScopedPost(orgId, postId, a);
+        Post post = loadManagedPost(orgId, postId, a);
         posts.delete(post);
         audit.record(orgId, a.userId(), "POST", postId, "DELETE", "Deleted post");
     }
@@ -196,7 +196,7 @@ public class PostService {
     @Transactional
     public PostNotificationDispatched notifyAudience(UUID orgId, UUID postId) {
         OrgAccess a = access.require(orgId, AppModule.POSTS, AccessLevel.MANAGE);
-        Post post = loadScopedPost(orgId, postId, a);
+        Post post = loadManagedPost(orgId, postId, a);
         if (post.getStatus() != PostStatus.PUBLISHED) {
             throw new BusinessRuleException("POST_NOT_PUBLISHED", "Publish the post before sending notifications.");
         }
@@ -265,6 +265,20 @@ public class PostService {
         return p;
     }
 
+    /** A visible post the caller may also change: class staff read academy-wide posts but cannot edit, delete or send them. */
+    private Post loadManagedPost(UUID orgId, UUID postId, OrgAccess a) {
+        Post p = loadScopedPost(orgId, postId, a);
+        if (!mayChange(a, p)) {
+            throw new BusinessRuleException("CENTER_SCOPE_ONLY", "Only head-office staff can change or send academy-wide posts.");
+        }
+        return p;
+    }
+
+    private static boolean mayChange(OrgAccess a, Post p) {
+        return a.can(AppModule.POSTS, AccessLevel.MANAGE)
+                && (a.allCenters() || p.getAudienceScope() != AudienceScope.ACADEMY);
+    }
+
     private AudienceTarget resolveAudience(UUID orgId, OrgAccess a, AudienceScope scope, UUID targetId) {
         return switch (scope) {
             case ACADEMY -> {
@@ -315,7 +329,7 @@ public class PostService {
         return out;
     }
 
-    private PostSummaryResponse toSummary(Post p, Map<RsvpResponse, Long> counts, RsvpResponse myRsvp) {
+    private PostSummaryResponse toSummary(OrgAccess a, Post p, Map<RsvpResponse, Long> counts, RsvpResponse myRsvp) {
         String downloadUrl = p.getMediaFileId() == null ? null : files.downloadUrl(p.getMediaFileId());
         RsvpCounts rsvpCounts = new RsvpCounts(
                 counts.getOrDefault(RsvpResponse.GOING, 0L),
@@ -325,7 +339,7 @@ public class PostService {
                 p.getId(), p.getTitle(), p.getContent(), p.getAuthorName(), p.getPostedDate(),
                 p.getStatus(), p.getAudienceScope(), p.getAudienceTargetId(), p.getAudienceLabel(),
                 p.getMediaFileId(), downloadUrl, p.getMediaUrl(), p.isRsvpEnabled(),
-                rsvpCounts, myRsvp, p.getCreatedAt());
+                rsvpCounts, myRsvp, mayChange(a, p), p.getCreatedAt());
     }
 
     private record AudienceTarget(UUID targetId, String label) {}

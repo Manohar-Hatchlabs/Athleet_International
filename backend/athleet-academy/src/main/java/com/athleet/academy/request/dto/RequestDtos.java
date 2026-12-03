@@ -44,7 +44,8 @@ public final class RequestDtos {
             String reviewedByName,
             Instant reviewedAt,
             String reviewNote,
-            Instant createdAt
+            Instant createdAt,
+            boolean canApprove
     ) {}
 
     public record TargetOption(
@@ -89,6 +90,7 @@ public final class RequestDtos {
             String reviewedByName,
             Instant reviewedAt,
             String reviewNote,
-            Instant createdAt
+            Instant createdAt,
+            boolean canApprove
     ) {}
 }

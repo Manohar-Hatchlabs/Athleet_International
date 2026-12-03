@@ -5,6 +5,8 @@ import com.athleet.academy.center.domain.Center;
 import com.athleet.academy.center.repository.BatchRepository;
 import com.athleet.academy.center.repository.CenterRepository;
 import com.athleet.academy.common.Text;
+import com.athleet.academy.expense.dto.ExpenseDtos.StaffOption;
+import com.athleet.academy.expense.service.ExpenseService;
 import com.athleet.academy.messaging.domain.DeliveryStatus;
 import com.athleet.academy.messaging.domain.MessageCampaign;
 import com.athleet.academy.messaging.domain.MessageRecipient;
@@ -49,6 +51,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -68,12 +71,13 @@ public class MessagingService {
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final MessageSender sender;
+    private final ExpenseService expenseService;
 
     public MessagingService(AccessService access, MessageTemplateRepository templates,
                             MessageCampaignRepository campaigns, MessageRecipientRepository recipients,
                             CenterRepository centers, BatchRepository batches, StudentRepository students,
                             MembershipRepository memberships, AppUserRepository users, AuditService audit,
-                            ApplicationEventPublisher events, MessageSender sender) {
+                            ApplicationEventPublisher events, MessageSender sender, ExpenseService expenseService) {
         this.access = access;
         this.templates = templates;
         this.campaigns = campaigns;
@@ -86,6 +90,7 @@ public class MessagingService {
         this.audit = audit;
         this.events = events;
         this.sender = sender;
+        this.expenseService = expenseService;
     }
 
     @Transactional(readOnly = true)
@@ -128,10 +133,26 @@ public class MessagingService {
 
     @Transactional(readOnly = true)
     public PageResponse<MessageCampaignResponse> campaigns(UUID orgId, int page, int size) {
-        access.require(orgId, AppModule.MESSAGING, AccessLevel.VIEW);
-        Page<MessageCampaign> rows = campaigns.findByOrganizationIdOrderBySentAtDesc(
-                orgId, PageRequest.of(Math.max(0, page), Math.min(Math.max(size, 1), Pages.MAX_SIZE)));
+        OrgAccess a = access.require(orgId, AppModule.MESSAGING, AccessLevel.VIEW);
+        PageRequest request = PageRequest.of(Math.max(0, page), Math.min(Math.max(size, 1), Pages.MAX_SIZE));
+        Page<MessageCampaign> rows = a.allCenters()
+                ? campaigns.findByOrganizationIdOrderBySentAtDesc(orgId, request)
+                : campaigns.findVisibleToCenter(orgId, a.userId(), a.centerId(), batchIdsOf(orgId, a.centerId()), request);
         return PageResponse.of(rows, MessagingService::toCampaignDto);
+    }
+
+    /** Staff the caller may pick as recipients: class staff only see their own class. */
+    @Transactional(readOnly = true)
+    public List<StaffOption> staffOptions(UUID orgId) {
+        OrgAccess a = access.require(orgId, AppModule.MESSAGING, AccessLevel.MANAGE);
+        return expenseService.staffOptionsWithAccess(a);
+    }
+
+    private List<UUID> batchIdsOf(UUID orgId, UUID centerId) {
+        List<UUID> ids = batches.findByCenterIdAndOrganizationIdOrderByNameAsc(centerId, orgId).stream()
+                .map(Batch::getId).toList();
+        // An empty IN list is not valid in every database, so match nothing with a random id instead.
+        return ids.isEmpty() ? List.of(UUID.randomUUID()) : ids;
     }
 
     @Transactional(readOnly = true)
@@ -241,10 +262,17 @@ public class MessagingService {
                     for (Student s : list) {
                         a.requireCenter(s.getCenterId());
                     }
-                    targets.addAll(toStudentTargets(list, req.channel()));
+                    targets.addAll(toStudentTargets(
+                            list.stream().filter(s -> s.getStatus() != StudentStatus.DEREGISTERED).toList(),
+                            req.channel()));
                 }
                 if (req.staffUserIds() != null && !req.staffUserIds().isEmpty()) {
-                    List<UUID> validUserIds = memberships.userIdsInOrganization(orgId, MembershipStatus.ACTIVE, req.staffUserIds());
+                    List<UUID> validUserIds = a.allCenters()
+                            ? memberships.userIdsInOrganization(orgId, MembershipStatus.ACTIVE, req.staffUserIds())
+                            : memberships.userIdsAssignedToCenter(orgId, a.centerId(), MembershipStatus.ACTIVE, req.staffUserIds());
+                    if (!a.allCenters() && validUserIds.size() < new HashSet<>(req.staffUserIds()).size()) {
+                        throw new NotFoundException("Staff member not found.");
+                    }
                     if (!validUserIds.isEmpty()) {
                         for (AppUser u : users.findAllById(validUserIds)) {
                             String contact = contactFor(u.getEmail(), u.getCountryCode(), u.getMobile(), req.channel());

@@ -1,4 +1,4 @@
-package com.athleet.academy.student.service;
+package com.athleet.academy.common;
 
 import com.athleet.core.common.error.BusinessRuleException;
 
@@ -10,12 +10,12 @@ import java.util.List;
  * records end with CRLF, CR or LF, and quoted values may contain line breaks. Blank lines are skipped.
  * Limits keep a hostile file from using much memory.
  */
-final class CsvReader {
+public final class CsvReader {
 
     private CsvReader() {
     }
 
-    static List<List<String>> parse(String text, int maxRecords, int maxColumns, int maxFieldLength) {
+    public static List<List<String>> parse(String text, int maxRecords, int maxColumns, int maxFieldLength) {
         List<List<String>> records = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder field = new StringBuilder();

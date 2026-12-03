@@ -14,10 +14,11 @@ import { Loading } from '../App';
 import { CountPill, EmptyState, PageHeader, SectionCard, Segmented } from '../components/common';
 import { BarChart, DonutChart } from '../components/charts';
 import { AttendanceDashboard } from './attendance/AttendanceDashboard';
+import { PerformanceDashboard } from './assessment/PerformanceDashboard';
 import { plural } from './ClassesPage';
 import { BRAND } from '../theme';
 
-type DashTab = 'HEADCOUNT' | 'UTILIZATION' | 'ATTENDANCE';
+type DashTab = 'HEADCOUNT' | 'UTILIZATION' | 'ATTENDANCE' | 'PERFORMANCE';
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part * 100) / whole) : 0);
 
@@ -32,7 +33,7 @@ function Arcs({ color }: { color: string }) {
   );
 }
 
-function KpiCard({ tone, icon, value, label, sub }: {
+export function KpiCard({ tone, icon, value, label, sub }: {
   tone: 'blue' | 'orange'; icon: ReactNode; value: ReactNode; label: string; sub?: ReactNode;
 }) {
   const blue = tone === 'blue';
@@ -195,6 +196,7 @@ const SUBTITLE: Record<DashTab, string> = {
   HEADCOUNT: 'Headcount overview',
   UTILIZATION: 'Capacity and utilization',
   ATTENDANCE: 'Live attendance and tracker',
+  PERFORMANCE: 'Assessment results and leaderboards',
 };
 
 export function DashboardPage() {
@@ -204,18 +206,20 @@ export function DashboardPage() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['dashboard', orgId, primary],
     queryFn: () => api.get<GeneralDashboard>(`/orgs/${orgId}/dashboard/general`, { includeAffiliates: primary }),
-    enabled: tab !== 'ATTENDANCE',
+    enabled: tab === 'HEADCOUNT' || tab === 'UTILIZATION',
   });
   const tabs: { value: DashTab; label: string }[] = [
     { value: 'HEADCOUNT', label: 'Headcount' },
     { value: 'UTILIZATION', label: 'Utilization' },
     ...(can('ATTENDANCE') ? [{ value: 'ATTENDANCE' as const, label: 'Attendance' }] : []),
+    ...(can('ASSESSMENT') ? [{ value: 'PERFORMANCE' as const, label: 'Performance' }] : []),
   ];
 
   return (
     <>
       <PageHeader title="Dashboard" subtitle={SUBTITLE[tab]} actions={<Segmented value={tab} options={tabs} onChange={setTab} />} />
       {tab === 'ATTENDANCE' ? <AttendanceDashboard />
+        : tab === 'PERFORMANCE' ? <PerformanceDashboard />
         : isLoading ? <Loading />
         : isError || !data ? <Alert severity="error">Could not load the dashboard.</Alert>
         : tab === 'HEADCOUNT' ? <Headcount d={data} groupLabel={centerLabel} />

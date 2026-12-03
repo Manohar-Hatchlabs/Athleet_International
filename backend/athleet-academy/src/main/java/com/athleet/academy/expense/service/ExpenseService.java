@@ -1,9 +1,12 @@
 package com.athleet.academy.expense.service;
 
+import com.athleet.academy.attendance.service.AttendanceClock;
 import com.athleet.academy.center.domain.Center;
 import com.athleet.academy.center.repository.CenterRepository;
+import com.athleet.academy.common.Approvals;
 import com.athleet.academy.common.Text;
 import com.athleet.academy.expense.domain.Expense;
+import com.athleet.academy.expense.domain.ExpenseCategories;
 import com.athleet.academy.expense.domain.ExpenseStatus;
 import com.athleet.academy.expense.dto.ExpenseDtos.ExpenseListResponse;
 import com.athleet.academy.expense.dto.ExpenseDtos.ExpenseRequest;
@@ -21,6 +24,7 @@ import com.athleet.core.iam.domain.AppModule;
 import com.athleet.core.iam.domain.AppUser;
 import com.athleet.core.iam.domain.Membership;
 import com.athleet.core.iam.domain.MembershipStatus;
+import com.athleet.core.iam.domain.RoleType;
 import com.athleet.core.iam.repository.AppUserRepository;
 import com.athleet.core.iam.repository.MembershipRepository;
 import com.athleet.core.iam.service.AccessService;
@@ -65,10 +69,11 @@ public class ExpenseService {
     private final FileService files;
     private final AuditService audit;
     private final EntityManager em;
+    private final Approvals approvals;
 
     public ExpenseService(AccessService access, ExpenseRepository expenses, CenterRepository centers,
                           AppUserRepository users, MembershipRepository memberships, FileService files,
-                          AuditService audit, EntityManager em) {
+                          AuditService audit, EntityManager em, Approvals approvals) {
         this.access = access;
         this.expenses = expenses;
         this.centers = centers;
@@ -77,6 +82,7 @@ public class ExpenseService {
         this.files = files;
         this.audit = audit;
         this.em = em;
+        this.approvals = approvals;
     }
 
     @Transactional(readOnly = true)
@@ -102,7 +108,8 @@ public class ExpenseService {
                 Sort.by(Sort.Order.desc("expenseDate"), Sort.Order.desc("createdAt"))));
 
         Map<UUID, String> centerNames = loadCenterNames(orgId, result.getContent());
-        PageResponse<ExpenseResponse> pageDto = PageResponse.of(result, e -> toResponse(e, centerNames));
+        boolean selfApprove = approvals.canSelfApprove(a);
+        PageResponse<ExpenseResponse> pageDto = PageResponse.of(result, e -> toResponse(a, e, centerNames, selfApprove));
         ExpenseSummaryResponse summary = computeSummary(orgId, a.centerId(), staffUserId, fromDate, toDate, search);
         return new ExpenseListResponse(pageDto, summary);
     }
@@ -111,8 +118,12 @@ public class ExpenseService {
     public ExpenseResponse get(UUID orgId, UUID expenseId) {
         OrgAccess a = access.require(orgId, AppModule.EXPENSE, AccessLevel.VIEW);
         Expense expense = loadScoped(orgId, expenseId, a);
-        Map<UUID, String> centerNames = loadCenterNames(orgId, List.of(expense));
-        return toResponse(expense, centerNames);
+        return toResponse(a, expense);
+    }
+
+    /** Response for one expense, with what this caller may do with it. */
+    public ExpenseResponse toResponse(OrgAccess a, Expense expense) {
+        return toResponse(a, expense, loadCenterNames(a.organizationId(), List.of(expense)), approvals.canSelfApprove(a));
     }
 
     @Transactional
@@ -131,14 +142,14 @@ public class ExpenseService {
 
         Expense saved = expenses.save(expense);
         audit.record(orgId, a.userId(), "EXPENSE", saved.getId(), "CREATED", null);
-        Map<UUID, String> centerNames = loadCenterNames(orgId, List.of(saved));
-        return toResponse(saved, centerNames);
+        return toResponse(a, saved);
     }
 
     @Transactional
     public ExpenseResponse update(UUID orgId, UUID expenseId, ExpenseRequest req) {
         OrgAccess a = access.require(orgId, AppModule.EXPENSE, AccessLevel.MANAGE);
         Expense expense = loadScoped(orgId, expenseId, a);
+        requireOwnOrApprover(a, expense.getStaffUserId());
         if (expense.getStatus() != ExpenseStatus.PENDING) {
             throw new BusinessRuleException("EXPENSE_NOT_PENDING", "Only pending expenses can be edited.");
         }
@@ -154,19 +165,25 @@ public class ExpenseService {
 
         Expense saved = expenses.save(expense);
         audit.record(orgId, a.userId(), "EXPENSE", saved.getId(), "UPDATED", null);
-        Map<UUID, String> centerNames = loadCenterNames(orgId, List.of(saved));
-        return toResponse(saved, centerNames);
+        return toResponse(a, saved);
     }
 
     @Transactional
     public void delete(UUID orgId, UUID expenseId) {
         OrgAccess a = access.require(orgId, AppModule.EXPENSE, AccessLevel.MANAGE);
         Expense expense = loadScoped(orgId, expenseId, a);
+        requireOwnOrApprover(a, expense.getStaffUserId());
         if (expense.getStatus() != ExpenseStatus.PENDING) {
             throw new BusinessRuleException("EXPENSE_NOT_PENDING", "Only pending expenses can be deleted.");
         }
         expenses.delete(expense);
         audit.record(orgId, a.userId(), "EXPENSE", expenseId, "DELETED", null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> categories(UUID orgId) {
+        access.require(orgId, AppModule.EXPENSE, AccessLevel.VIEW);
+        return ExpenseCategories.ALL;
     }
 
     @Transactional(readOnly = true)
@@ -180,8 +197,10 @@ public class ExpenseService {
         UUID orgId = a.organizationId();
         StringBuilder jpql = new StringBuilder("""
                 select distinct u.id, u.firstName, u.lastName
-                from Membership m, AppUser u
+                from Membership m, AppUser u, Role r
                 where u.id = m.userId
+                  and r.id = m.roleId
+                  and r.roleType <> :studentType
                   and m.organizationId = :orgId
                   and m.status = :status
                 """);
@@ -192,7 +211,8 @@ public class ExpenseService {
 
         var query = em.createQuery(jpql.toString(), Object[].class)
                 .setParameter("orgId", orgId)
-                .setParameter("status", MembershipStatus.ACTIVE);
+                .setParameter("status", MembershipStatus.ACTIVE)
+                .setParameter("studentType", RoleType.STUDENT);
         if (!a.allCenters()) {
             query.setParameter("centerId", a.centerId());
         }
@@ -248,6 +268,7 @@ public class ExpenseService {
 
     private AppUser resolveStaffUser(UUID orgId, OrgAccess a, UUID requestedUserId) {
         UUID targetUserId = requestedUserId != null ? requestedUserId : a.userId();
+        requireOwnOrApprover(a, targetUserId);
         if (!targetUserId.equals(a.userId())) {
             Membership membership = memberships
                     .findByUserIdAndOrganizationIdAndStatus(targetUserId, orgId, MembershipStatus.ACTIVE)
@@ -260,7 +281,21 @@ public class ExpenseService {
                 .orElseThrow(() -> new NotFoundException("Staff member not found."));
     }
 
+    /** Only people who review requests may file, change or remove another person's claim. */
+    private static boolean ownOrApprover(OrgAccess a, UUID staffUserId) {
+        return a.userId().equals(staffUserId) || a.can(AppModule.REQUEST, AccessLevel.MANAGE);
+    }
+
+    private static void requireOwnOrApprover(OrgAccess a, UUID staffUserId) {
+        if (!ownOrApprover(a, staffUserId)) {
+            throw new BusinessRuleException("OWN_EXPENSE_ONLY", "You can only file, change or delete your own expenses.");
+        }
+    }
+
     private void applyFields(UUID orgId, OrgAccess a, Expense expense, ExpenseRequest req, UUID previousReceiptId) {
+        if (req.expenseDate().isAfter(LocalDate.now(AttendanceClock.ZONE))) {
+            throw new BusinessRuleException("FUTURE_DATE", "The expense date cannot be in the future.");
+        }
         expense.setExpenseDate(req.expenseDate());
         expense.setTitle(req.title().trim());
         expense.setCategory(req.category().trim());
@@ -367,7 +402,11 @@ public class ExpenseService {
         return map;
     }
 
-    private ExpenseResponse toResponse(Expense e, Map<UUID, String> centerNames) {
+    private ExpenseResponse toResponse(OrgAccess a, Expense e, Map<UUID, String> centerNames, boolean selfApprove) {
+        boolean pending = e.getStatus() == ExpenseStatus.PENDING;
+        boolean canEdit = pending && a.can(AppModule.EXPENSE, AccessLevel.MANAGE) && ownOrApprover(a, e.getStaffUserId());
+        boolean canApprove = pending && a.can(AppModule.REQUEST, AccessLevel.MANAGE)
+                && Approvals.mayApprove(a, e.getStaffUserId(), selfApprove);
         String receiptUrl = e.getReceiptFileId() != null ? files.downloadUrl(e.getReceiptFileId()) : null;
         String centerName = e.getCenterId() != null ? centerNames.get(e.getCenterId()) : null;
         return new ExpenseResponse(
@@ -389,7 +428,9 @@ public class ExpenseService {
                 e.getReviewedByName(),
                 e.getReviewedAt(),
                 e.getRejectionReason(),
-                e.getCreatedAt()
+                e.getCreatedAt(),
+                canEdit,
+                canApprove
         );
     }
 

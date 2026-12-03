@@ -55,6 +55,7 @@ public final class PostDtos {
             boolean rsvpEnabled,
             RsvpCounts rsvpCounts,
             RsvpResponse myRsvp,
+            boolean canManage,
             Instant createdAt) {
     }
 

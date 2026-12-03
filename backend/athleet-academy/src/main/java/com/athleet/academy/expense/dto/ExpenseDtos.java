@@ -47,7 +47,9 @@ public final class ExpenseDtos {
             String reviewedByName,
             Instant reviewedAt,
             String rejectionReason,
-            Instant createdAt
+            Instant createdAt,
+            boolean canEdit,
+            boolean canApprove
     ) {}
 
     public record ExpenseSummaryResponse(

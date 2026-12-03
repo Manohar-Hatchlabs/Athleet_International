@@ -12,7 +12,7 @@ import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import type {
-  InboxMessage, MessageCampaign, MessageChannel, MessageTemplate, Option, Page, RecipientScope, Staff,
+  InboxMessage, MessageCampaign, MessageChannel, MessageTemplate, Option, Page, RecipientScope, StaffOption,
   StudentSummary,
 } from '../api/types';
 import { useOrg } from '../org/OrgContext';
@@ -37,7 +37,7 @@ function NewMessageWizard({
   const [centerId, setCenterId] = useState(centerRestrictedId ?? '');
   const [batchId, setBatchId] = useState('');
   const [selectedStudents, setSelectedStudents] = useState<StudentSummary[]>([]);
-  const [selectedStaff, setSelectedStaff] = useState<Staff[]>([]);
+  const [selectedStaff, setSelectedStaff] = useState<StaffOption[]>([]);
   const [channel, setChannel] = useState<MessageChannel>('EMAIL');
   const [templateId, setTemplateId] = useState('');
   const [subject, setSubject] = useState('');
@@ -64,7 +64,7 @@ function NewMessageWizard({
 
   const staffQuery = useQuery({
     queryKey: ['staff-picker', orgId],
-    queryFn: () => api.get<Page<Staff>>(`/orgs/${orgId}/staff`, { page: 0, size: 100 }),
+    queryFn: () => api.get<StaffOption[]>(`/orgs/${orgId}/messaging/staff-options`),
     enabled: scope === 'STUDENT_STAFF',
   });
 
@@ -80,7 +80,7 @@ function NewMessageWizard({
         recipientScope: scope,
         targetId,
         studentIds: scope === 'STUDENT_STAFF' ? selectedStudents.map((s) => s.id) : [],
-        staffUserIds: scope === 'STUDENT_STAFF' ? selectedStaff.map((s) => s.userId) : [],
+        staffUserIds: scope === 'STUDENT_STAFF' ? selectedStaff.map((s) => s.id) : [],
         channel,
         subject: channel === 'EMAIL' ? subject.trim() : null,
         body: body.trim(),
@@ -171,8 +171,10 @@ function NewMessageWizard({
                 />
                 <Autocomplete
                   multiple
-                  options={staffQuery.data?.items ?? []}
-                  getOptionLabel={(s) => `${s.firstName} ${s.lastName ?? ''} (${s.roleName})`.trim()}
+                  options={staffQuery.data ?? []}
+                  getOptionLabel={(s) => s.name}
+                  getOptionKey={(s) => s.id}
+                  isOptionEqualToValue={(a, b) => a.id === b.id}
                   value={selectedStaff}
                   onChange={(_, v) => setSelectedStaff(v)}
                   renderInput={(p) => <TextField {...p} label="Staff" placeholder="Select staff" />}
@@ -289,7 +291,7 @@ function TemplateDialog({ orgId, onClose, onSaved }: { orgId: string; onClose: (
 }
 
 export function MessagingPage() {
-  const { orgId, access, can } = useOrg();
+  const { orgId, access, can, fmtDateTime } = useOrg();
   const qc = useQueryClient();
   const manage = can('MESSAGING', 'MANAGE');
   const centerLabel = access.organization.centerLabel || 'Center';
@@ -374,7 +376,7 @@ export function MessagingPage() {
                               {!m.readAt && <Chip size="small" color="primary" label="Unread" />}
                             </Stack>
                           }
-                          secondary={`${m.body} · ${new Date(m.sentAt).toLocaleString()}`}
+                          secondary={`${m.body} · ${fmtDateTime(m.sentAt)}`}
                         />
                         {!m.readAt && (
                           <Tooltip title="Mark as read">
@@ -422,7 +424,7 @@ export function MessagingPage() {
                       <TableRow><TableCell colSpan={6}><Typography color="text.secondary">No messages sent yet.</Typography></TableCell></TableRow>
                     ) : campaignsQuery.data?.items.map((c) => (
                       <TableRow key={c.id}>
-                        <TableCell>{new Date(c.sentAt).toLocaleString()}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(c.sentAt)}</TableCell>
                         <TableCell>{c.targetLabel}</TableCell>
                         <TableCell><Chip size="small" label={c.channel} /></TableCell>
                         <TableCell>

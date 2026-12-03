@@ -4,7 +4,8 @@ package com.athleet.core.storage.domain;
 public enum FilePurpose {
     ATTENDANCE_SELFIE("attendance-selfie"),
     POST_MEDIA("post-media"),
-    EXPENSE_RECEIPT("expense-receipt");
+    EXPENSE_RECEIPT("expense-receipt"),
+    DRILL_MEDIA("drill-media");
 
     private final String keyPrefix;
 

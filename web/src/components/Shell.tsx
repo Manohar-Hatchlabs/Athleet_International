@@ -58,13 +58,13 @@ function navItems(centerLabel: string): NavItem[] {
     { module: 'CENTER', label: centerLabel, path: 'classes', icon: <SchoolOutlinedIcon />, built: true },
     { module: 'ROLE', label: 'Roles', path: 'roles', icon: <PersonOutlineIcon />, built: true },
     { module: 'STAFF', label: 'Staff', path: 'staff', icon: <GroupsOutlinedIcon />, built: true },
-    { module: 'REPORTS', label: 'Reports', path: 'soon/reports', icon: <DescriptionOutlinedIcon />, built: false },
+    { module: 'REPORTS', label: 'Reports', path: 'reports', icon: <DescriptionOutlinedIcon />, built: false },
     { module: 'REQUEST', label: 'Request', path: 'request', icon: <HandshakeOutlinedIcon />, built: true },
     { module: 'EXPENSE', label: 'Expense', path: 'expense', icon: <AccountBalanceWalletOutlinedIcon />, built: true },
     { module: 'MESSAGING', label: 'Messaging', path: 'messaging', icon: <ChatBubbleOutlineIcon />, built: true },
     { module: 'POSTS', label: 'Posts', path: 'posts', icon: <ArticleOutlinedIcon />, built: true },
-    { module: 'ASSESSMENT', label: 'Assessment', path: 'soon/assessment', icon: <AssignmentTurnedInOutlinedIcon />, built: false },
-    { module: 'COACHING_DRILLS', label: 'Coaching Drills', path: 'soon/coaching-drills', icon: <SportsOutlinedIcon />, built: false },
+    { module: 'ASSESSMENT', label: 'Assessment', path: 'assessment', icon: <AssignmentTurnedInOutlinedIcon />, built: true },
+    { module: 'COACHING_DRILLS', label: 'Coaching Drills', path: 'coaching-drills', icon: <SportsOutlinedIcon />, built: true },
   ];
 }
 

@@ -106,6 +106,16 @@ export const api = {
   del: <T = void>(path: string) => request<T>('DELETE', path),
 };
 
+/** Hands a downloaded file to the browser under the given name. */
+export function saveFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Turns an ApiError's field list into { field: message } for forms. */
 export function fieldErrors(e: unknown): Record<string, string> {
   if (!(e instanceof ApiError)) return {};

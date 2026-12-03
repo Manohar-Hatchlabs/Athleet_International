@@ -21,8 +21,9 @@ import { StudentMonthPanel } from './attendance/StudentMonthDialog';
 import { StudentHistory, StudentInjuries, TagsDialog } from './StudentRecords';
 import { IdCardDialog } from './StudentIdCard';
 import { BRAND } from '../theme';
+import { StudentPerformance } from './assessment/StudentPerformance';
 
-const TABS = ['DETAILS', 'CONTACTS', 'TRAINING', 'ATTENDANCE', 'INJURIES', 'HISTORY'] as const;
+const TABS = ['DETAILS', 'CONTACTS', 'TRAINING', 'ATTENDANCE', 'PERFORMANCE', 'INJURIES', 'HISTORY'] as const;
 type ProfileTab = (typeof TABS)[number];
 
 const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
@@ -165,7 +166,7 @@ export function StudentProfilePage() {
     );
   }
   const { student: s, trainingDays } = q.data;
-  const tabs = TABS.filter((t) => t !== 'ATTENDANCE' || can('ATTENDANCE'));
+  const tabs = TABS.filter((t) => (t !== 'ATTENDANCE' || can('ATTENDANCE')) && (t !== 'PERFORMANCE' || can('ASSESSMENT')));
   const tab: ProfileTab = wanted && tabs.includes(wanted) ? wanted : 'DETAILS';
   const editable = manage && s.status !== 'DEREGISTERED';
   const name = `${s.firstName} ${s.lastName ?? ''}`.trim();
@@ -209,6 +210,7 @@ export function StudentProfilePage() {
       {tab === 'CONTACTS' && <Contacts s={s} />}
       {tab === 'TRAINING' && <Training days={trainingDays} />}
       {tab === 'ATTENDANCE' && <SectionCard title="Attendance"><StudentMonthPanel studentId={s.id} /></SectionCard>}
+      {tab === 'PERFORMANCE' && <StudentPerformance studentId={s.id} />}
       {tab === 'INJURIES' && <StudentInjuries studentId={s.id} manage={editable} />}
       {tab === 'HISTORY' && <StudentHistory studentId={s.id} />}
 

@@ -7,21 +7,26 @@ import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import CallSplitOutlinedIcon from '@mui/icons-material/CallSplitOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { useOrg } from '../org/OrgContext';
 import { HeaderButton, PageHeader, Panel, SectionCard } from '../components/common';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BRAND } from '../theme';
 import type { AttendanceConfig, StudentConfig } from '../api/types';
 import { Loading } from '../App';
 import { NotificationSettingsSection } from './NotificationSettingsSection';
+import { isPrimaryView } from '../components/Shell';
+import { CategorySettings } from './drills/CategorySettings';
+import { CascadeSettings } from './drills/CascadeSettings';
 
 /** Common choices; the academy's saved currency is always offered too (the API accepts any 3-letter ISO code). */
 const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
 
-type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS';
+type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE';
 
 /** Only the sections the backend supports today; others are added as their APIs land. */
 const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
@@ -29,6 +34,8 @@ const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
   { key: 'UNIQUE_ID', label: 'Player Unique ID', icon: <BadgeOutlinedIcon /> },
   { key: 'ATTENDANCE', label: 'Attendance Configuration', icon: <EventAvailableOutlinedIcon /> },
   { key: 'NOTIFICATIONS', label: 'Notifications', icon: <NotificationsNoneOutlinedIcon /> },
+  { key: 'CATEGORIES', label: 'Activity Categories', icon: <AccountTreeOutlinedIcon /> },
+  { key: 'CASCADE', label: 'Cascade Activities', icon: <CallSplitOutlinedIcon /> },
 ];
 
 function AttendanceConfigForm({ manage }: { manage: boolean }) {
@@ -118,7 +125,11 @@ export function SettingsPage() {
   const org = access.organization;
   const manage = can('SETTINGS', 'MANAGE');
   const navigate = useNavigate();
-  const [section, setSection] = useState<SectionKey>('BRANDING');
+  // Cascading copies from a primary academy to its children, so it is offered only in the Primary view to head office.
+  const sections = SECTIONS.filter((s) => s.key !== 'CASCADE' || (manage && !access.centerId && isPrimaryView(access)));
+  const [params, setParams] = useSearchParams();
+  const section: SectionKey = sections.find((s) => s.key === params.get('section'))?.key ?? 'BRANDING';
+  const setSection = (key: SectionKey) => setParams(key === 'BRANDING' ? {} : { section: key }, { replace: true });
   const [v, setV] = useState({ centerLabel: org.centerLabel, currency: org.currency, dateFormat: org.dateFormat });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -138,7 +149,7 @@ export function SettingsPage() {
         <Grid size={{ xs: 12, md: 4, lg: 3 }}>
           <Panel sx={{ p: 1.5 }}>
             <Stack spacing={0.75} component="nav" aria-label="Settings sections">
-              {SECTIONS.map((s) => {
+              {sections.map((s) => {
                 const on = s.key === section;
                 return (
                   <ButtonBase key={s.key} onClick={() => setSection(s.key)} aria-current={on ? 'page' : undefined}
@@ -155,10 +166,12 @@ export function SettingsPage() {
           </Panel>
         </Grid>
         <Grid size={{ xs: 12, md: 8, lg: 9 }}>
-          <SectionCard title={SECTIONS.find((s) => s.key === section)!.label}>
+          <SectionCard title={sections.find((s) => s.key === section)!.label}>
               {section === 'ATTENDANCE' ? <AttendanceConfigForm manage={manage} />
                 : section === 'UNIQUE_ID' ? <UniqueIdForm manage={manage} />
                 : section === 'NOTIFICATIONS' ? <NotificationSettingsSection orgId={orgId} manage={manage} />
+                : section === 'CATEGORIES' ? <CategorySettings />
+                : section === 'CASCADE' ? <CascadeSettings />
                 : (
                 <Grid container spacing={2}>
                   {msg && <Grid size={12}><Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Alert></Grid>}

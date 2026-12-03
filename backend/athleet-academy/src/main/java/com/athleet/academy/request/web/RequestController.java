@@ -111,6 +111,12 @@ public class RequestController {
         return service.targetOptions(orgId, targetType, search);
     }
 
+    @GetMapping("/item-types")
+    @Operation(summary = "List what an item request can be raised for")
+    public List<String> itemTypes(@PathVariable UUID orgId) {
+        return service.itemTypes(orgId);
+    }
+
     @GetMapping("/items")
     @Operation(summary = "List raised item requests")
     public PageResponse<ItemRequestResponse> listItemRequests(

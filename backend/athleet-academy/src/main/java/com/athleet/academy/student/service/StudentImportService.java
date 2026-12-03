@@ -5,6 +5,8 @@ import com.athleet.academy.center.domain.Batch;
 import com.athleet.academy.center.domain.Center;
 import com.athleet.academy.center.repository.BatchRepository;
 import com.athleet.academy.center.repository.CenterRepository;
+import com.athleet.academy.common.CsvReader;
+import com.athleet.academy.common.CsvUpload;
 import com.athleet.academy.common.Text;
 import com.athleet.academy.student.domain.DominantSide;
 import com.athleet.academy.student.domain.Gender;
@@ -26,10 +28,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -62,12 +60,10 @@ public class StudentImportService {
             "School Address", "Grade", "Dominant Side", "Medical Condition",
             "Contact 1 Name", "Contact 1 Relationship", "Contact 1 Mobile", "Contact 1 Email");
 
-    private static final long MAX_BYTES = 1024 * 1024;
     private static final int MAX_ROWS = 500;
     private static final int MAX_COLUMNS = 40;
     private static final int MAX_FIELD = 2000;
     private static final int MAX_ERRORS = 200;
-    private static final Set<String> CONTENT_TYPES = Set.of("text/csv", "application/csv", "application/vnd.ms-excel", "text/plain", "application/octet-stream");
     private static final DateTimeFormatter DAY_FIRST = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
     /** Bean Validation property path (first segment) to the column the user sees. */
     private static final Map<String, String> COLUMNS = Map.ofEntries(
@@ -114,7 +110,7 @@ public class StudentImportService {
     @Transactional
     public ImportResult run(UUID orgId, MultipartFile file, boolean dryRun) {
         OrgAccess a = access.require(orgId, AppModule.STUDENT, AccessLevel.MANAGE);
-        List<List<String>> records = CsvReader.parse(readText(file), MAX_ROWS + 1, MAX_COLUMNS, MAX_FIELD);
+        List<List<String>> records = CsvReader.parse(CsvUpload.readText(file), MAX_ROWS + 1, MAX_COLUMNS, MAX_FIELD);
         if (records.isEmpty()) {
             throw new BusinessRuleException("INVALID_CSV", "The file is empty.");
         }
@@ -156,30 +152,6 @@ public class StudentImportService {
     }
 
     // ---------------------------------------------------------------- file
-
-    private static String readText(MultipartFile file) {
-        String name = file.getOriginalFilename();
-        String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT).split(";")[0].trim();
-        if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".csv") || !CONTENT_TYPES.contains(type)) {
-            throw new BusinessRuleException("INVALID_CSV", "Upload a .csv file.");
-        }
-        if (file.isEmpty()) {
-            throw new BusinessRuleException("INVALID_CSV", "The file is empty.");
-        }
-        if (file.getSize() > MAX_BYTES) {
-            throw new BusinessRuleException("INVALID_CSV", "The file is too large. The limit is 1 MB.");
-        }
-        try {
-            String text = StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(file.getBytes())).toString();
-            return text.startsWith("﻿") ? text.substring(1) : text;
-        } catch (CharacterCodingException e) {
-            throw new BusinessRuleException("INVALID_CSV", "The file must be saved as UTF-8.");
-        } catch (IOException e) {
-            throw new BusinessRuleException("INVALID_CSV", "The file could not be read.");
-        }
-    }
 
     /** Column name to index, or null (with errors added) when the header does not match the template. */
     private static Map<String, Integer> header(List<String> header, List<ImportError> errors) {

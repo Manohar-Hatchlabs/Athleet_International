@@ -89,6 +89,32 @@ public class AccessService {
         return find(organizationId).map(a -> a.can(module, level)).orElse(false);
     }
 
+    /** Like {@link #can}, but only for a role that reaches every center: the bar for changing academy-wide definitions. */
+    @Transactional(readOnly = true)
+    public boolean canAcrossCenters(UUID organizationId, AppModule module, AccessLevel level) {
+        return find(organizationId).map(a -> a.allCenters() && a.can(module, level)).orElse(false);
+    }
+
+    /**
+     * Whether the caller is the academy Owner (the built-in head-office role, here or in the primary academy) or a
+     * platform admin. Nobody sits above them, so rules such as "someone else must approve your request" skip them.
+     */
+    @Transactional(readOnly = true)
+    public boolean isOwner(UUID organizationId) {
+        AuthUser user = currentUser.require();
+        if (user.platformAdmin()) {
+            return true;
+        }
+        return organizations.findById(organizationId)
+                .flatMap(org -> memberships
+                        .findByUserIdAndOrganizationIdAndStatus(user.id(), org.getId(), MembershipStatus.ACTIVE)
+                        .or(() -> org.getParentId() == null ? Optional.empty() : memberships
+                                .findByUserIdAndOrganizationIdAndStatus(user.id(), org.getParentId(), MembershipStatus.ACTIVE)))
+                .flatMap(m -> roles.findById(m.getRoleId()))
+                .map(r -> r.isSystemRole() && r.getRoleType() == RoleType.HEAD_OFFICE)
+                .orElse(false);
+    }
+
     private Optional<OrgAccess> find(UUID organizationId) {
         AuthUser user = currentUser.require();
         Optional<Organization> found = organizations.findById(organizationId);

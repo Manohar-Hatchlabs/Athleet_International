@@ -28,17 +28,7 @@ import {
   SearchBox, SquarePagination, StatusPill, type Tone,
 } from '../components/common';
 import { Loading } from '../App';
-
-const CATEGORIES = [
-  'Travel',
-  'Equipment',
-  'Food & Refreshments',
-  'Training Supplies',
-  'Utilities',
-  'Maintenance',
-  'Event',
-  'Other',
-];
+import { today } from './attendance/shared';
 
 const STATUS_LABEL: Record<ExpenseStatus, string> = {
   PENDING: 'Pending',
@@ -51,10 +41,6 @@ const STATUS_TONE: Record<ExpenseStatus, Tone> = {
   APPROVED: 'green',
   REJECTED: 'red',
 };
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function formatAmount(value: number) {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value ?? 0);
@@ -130,6 +116,8 @@ function ExpenseFormDialog({
   centerLabel,
   centerRestrictedId,
   staffOptions,
+  categories,
+  canActForOthers,
   editing,
   onClose,
   onSaved,
@@ -138,6 +126,8 @@ function ExpenseFormDialog({
   centerLabel: string;
   centerRestrictedId?: string;
   staffOptions: StaffOption[];
+  categories: string[];
+  canActForOthers: boolean;
   editing: Expense | null;
   onClose: () => void;
   onSaved: () => void;
@@ -156,9 +146,9 @@ function ExpenseFormDialog({
           receiptFileId: editing.receiptFileId ?? '',
         }
       : {
-          expenseDate: todayIso(),
+          expenseDate: today(),
           title: '',
-          category: 'Travel',
+          category: categories[0] ?? '',
           amount: '',
           staffUserId: user?.id ?? staffOptions[0]?.id ?? '',
           centerId: centerRestrictedId ?? '',
@@ -169,6 +159,10 @@ function ExpenseFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [err, setErr] = useState('');
   const [uploading, setUploading] = useState(false);
+
+  // Keep a saved category selectable even if it is no longer on the offered list.
+  const categoryOptions = form.category && !categories.includes(form.category) ? [...categories, form.category] : categories;
+  const staffChoices = canActForOthers ? staffOptions : staffOptions.filter((s) => s.id === user?.id);
 
   const centersQuery = useQuery({
     queryKey: ['center-options', orgId],
@@ -232,7 +226,7 @@ function ExpenseFormDialog({
                 onChange={(e) => setForm({ ...form, expenseDate: e.target.value })}
                 error={!!errors.expenseDate}
                 helperText={errors.expenseDate}
-                slotProps={{ inputLabel: { shrink: true } }}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: today() } }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -272,7 +266,7 @@ function ExpenseFormDialog({
                 error={!!errors.category}
                 helperText={errors.category}
               >
-                {CATEGORIES.map((c) => (
+                {categoryOptions.map((c) => (
                   <MenuItem key={c} value={c}>{c}</MenuItem>
                 ))}
               </TextField>
@@ -283,11 +277,12 @@ function ExpenseFormDialog({
                 label="Staff"
                 fullWidth
                 value={form.staffUserId}
+                disabled={!canActForOthers}
                 onChange={(e) => setForm({ ...form, staffUserId: e.target.value })}
                 error={!!errors.staffUserId}
                 helperText={errors.staffUserId}
               >
-                {staffOptions.map((s) => (
+                {staffChoices.map((s) => (
                   <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
                 ))}
               </TextField>
@@ -348,7 +343,7 @@ function ExpenseFormDialog({
         <Button onClick={onClose}>Cancel</Button>
         <Button
           variant="contained"
-          disabled={save.isPending || uploading || !form.title.trim() || !form.amount || !form.expenseDate}
+          disabled={save.isPending || uploading || !form.title.trim() || !form.category || !form.amount || !form.expenseDate}
           onClick={() => { setErr(''); save.mutate(); }}
         >
           {save.isPending ? 'Saving...' : editing ? 'Save Changes' : 'Submit Expense'}
@@ -474,6 +469,11 @@ export function ExpensePage() {
     queryFn: () => api.get<StaffOption[]>(`/orgs/${orgId}/expenses/staff-options`),
   });
 
+  const categoriesQuery = useQuery({
+    queryKey: ['expense-categories', orgId],
+    queryFn: () => api.get<string[]>(`/orgs/${orgId}/expenses/categories`),
+  });
+
   const listQuery = useQuery({
     queryKey: ['expenses', orgId, staffUserId, status, fromDate, toDate, search, page],
     queryFn: () =>
@@ -521,7 +521,7 @@ export function ExpensePage() {
     }
   }
 
-  if (listQuery.isLoading && !listQuery.data) return <Loading />;
+  if ((listQuery.isLoading && !listQuery.data) || categoriesQuery.isLoading) return <Loading />;
 
   const items = listQuery.data?.page.items ?? [];
   const total = listQuery.data?.page.total ?? 0;
@@ -871,7 +871,7 @@ export function ExpensePage() {
                           <VisibilityOutlinedIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
-                      {canManage && row.status === 'PENDING' && (
+                      {row.canEdit && (
                         <>
                           <Tooltip title="Edit">
                             <IconButton size="small" onClick={() => { setEditing(row); setFormOpen(true); }}>
@@ -906,6 +906,8 @@ export function ExpensePage() {
           centerLabel={centerLabel}
           centerRestrictedId={restrictedCenterId}
           staffOptions={staffQuery.data ?? []}
+          categories={categoriesQuery.data ?? []}
+          canActForOthers={can('REQUEST', 'MANAGE')}
           editing={editing}
           onClose={() => { setFormOpen(false); setEditing(null); }}
           onSaved={() => {

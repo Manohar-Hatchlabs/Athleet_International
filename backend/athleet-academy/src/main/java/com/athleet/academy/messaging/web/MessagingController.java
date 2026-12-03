@@ -1,5 +1,6 @@
 package com.athleet.academy.messaging.web;
 
+import com.athleet.academy.expense.dto.ExpenseDtos.StaffOption;
 import com.athleet.academy.messaging.dto.MessagingDtos.InboxMessageResponse;
 import com.athleet.academy.messaging.dto.MessagingDtos.MessageCampaignResponse;
 import com.athleet.academy.messaging.dto.MessagingDtos.MessageTemplateRequest;
@@ -87,6 +88,12 @@ public class MessagingController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteTemplate(@PathVariable UUID orgId, @PathVariable UUID templateId) {
         service.deleteTemplate(orgId, templateId);
+    }
+
+    @Operation(summary = "List the staff the caller may message")
+    @GetMapping("/staff-options")
+    public List<StaffOption> staffOptions(@PathVariable UUID orgId) {
+        return service.staffOptions(orgId);
     }
 
     @Operation(summary = "Send a message via Email or SMS (placeholder sender)")
