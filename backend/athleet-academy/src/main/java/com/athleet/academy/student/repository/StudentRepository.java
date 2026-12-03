@@ -91,6 +91,10 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
         return toMap(activeCountByBatchRows(batchIds));
     }
 
+    /** Active members of several batches in one query: rows of [batchId, studentId]. */
+    @Query("select b, s.id from Student s join s.batchIds b where s.organizationId = :orgId and b in :batchIds and s.status = com.athleet.academy.student.domain.StudentStatus.ACTIVE")
+    List<Object[]> activeMemberRows(UUID orgId, Collection<UUID> batchIds);
+
     // ---- dashboard aggregates (always scoped by organization ids and optional center) ----
 
     @Query("""

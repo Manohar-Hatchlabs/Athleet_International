@@ -1,15 +1,14 @@
 import type { ReactElement } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Button, Stack, Typography } from '@mui/material';
+import LeaderboardOutlinedIcon from '@mui/icons-material/LeaderboardOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
-import AssignmentTurnedInOutlinedIcon from '@mui/icons-material/AssignmentTurnedInOutlined';
-import SportsOutlinedIcon from '@mui/icons-material/SportsOutlined';
 import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import { useParams } from 'react-router-dom';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import { PageHeader, Panel, TypeChip } from '../components/common';
 import { useOrg } from '../org/OrgContext';
 import { BRAND } from '../theme';
@@ -44,19 +43,13 @@ const MODULES: Record<string, ModuleInfo> = {
     title: 'Posts', icon: <ArticleOutlinedIcon />, subtitle: 'Share news and events with your academy', phase: 'Phase 3',
     features: ['Create, edit and delete posts', 'Photos and videos', 'Choose the audience', 'RSVP and attendees'],
   },
-  assessment: {
-    title: 'Assessment', icon: <AssignmentTurnedInOutlinedIcon />, subtitle: 'Measure and track student performance', phase: 'Phase 5',
-    features: ['Test bank and parameters', 'Score entry', 'Reports and leaderboards', 'Dashboard performance tab'],
-  },
-  'coaching-drills': {
-    title: 'Coaching Drills', icon: <SportsOutlinedIcon />, subtitle: 'Plan sessions with drills and lesson plans', phase: 'Phase 5',
-    features: ['Drill library', 'Lesson plans', 'Activity categories', 'Cascade activities'],
-  },
 };
 
-export function ComingSoonPage() {
-  const { module = '' } = useParams();
-  const unit = useOrg().centerLabel.toLowerCase();
+export function ComingSoonPage({ module: fixed }: { module?: string }) {
+  const params = useParams();
+  const module = fixed ?? params.module ?? '';
+  const { orgId, can, centerLabel } = useOrg();
+  const unit = centerLabel.toLowerCase();
   const fallbackTitle = module.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const info: ModuleInfo = MODULES[module] ?? {
     title: fallbackTitle, icon: <RocketLaunchOutlinedIcon />, subtitle: `${fallbackTitle} for your academy`, phase: 'A later phase', features: [],
@@ -79,6 +72,12 @@ export function ComingSoonPage() {
           <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 460 }}>
             This module is not available yet. Here is what it will include:
           </Typography>
+          {module === 'reports' && can('ASSESSMENT') && (
+            <Button component={RouterLink} to={`/org/${orgId}/reports/assessments`} variant="contained" sx={{ mt: 2.5 }}
+              startIcon={<LeaderboardOutlinedIcon />}>
+              Assessment Reports / Leaderboards are ready
+            </Button>
+          )}
           {features.length > 0 && (
             <Stack spacing={1.25} sx={{ mt: 3, textAlign: 'left' }}>
               {features.map((f) => (

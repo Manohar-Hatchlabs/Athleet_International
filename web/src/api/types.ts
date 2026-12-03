@@ -557,6 +557,7 @@ export interface PostSummary {
   rsvpEnabled: boolean;
   rsvpCounts: RsvpCounts;
   myRsvp?: RsvpResponse;
+  canManage: boolean;
   createdAt: string;
 }
 
@@ -630,6 +631,8 @@ export interface Expense {
   reviewedAt?: string;
   rejectionReason?: string;
   createdAt: string;
+  canEdit: boolean;
+  canApprove: boolean;
 }
 
 export interface ExpenseSummary {
@@ -671,6 +674,7 @@ export interface DeleteRequestItem {
   reviewedAt?: string;
   reviewNote?: string;
   createdAt: string;
+  canApprove: boolean;
 }
 
 export interface TargetOption {
@@ -702,4 +706,333 @@ export interface ItemRequestItem {
   reviewedAt?: string;
   reviewNote?: string;
   createdAt: string;
+  canApprove: boolean;
+}
+
+export type TestStatus = 'ACTIVE' | 'INACTIVE';
+export type ScoreType = 'NUMERIC' | 'DROPDOWN';
+export type CommentRule = 'OPTIONAL' | 'MANDATORY';
+export type BetterWhen = 'HIGHER' | 'LOWER' | 'NOT_RANKED';
+
+export interface AssessmentTestSummary {
+  id: string;
+  name: string;
+  description?: string;
+  status: TestStatus;
+  parameterCount: number;
+}
+
+export interface AssessmentParameter {
+  id: string;
+  name: string;
+  area: string;
+  description?: string;
+  unit?: string;
+  scoreType: ScoreType;
+  commentRule: CommentRule;
+  betterWhen: BetterWhen;
+  options: string[];
+}
+
+export interface AssessmentTestDetail {
+  id: string;
+  name: string;
+  description?: string;
+  status: TestStatus;
+  parameters: AssessmentParameter[];
+}
+
+export type AssessmentFrequency = 'ONE_TIME';
+export type ScoringStatus = 'DRAFT' | 'COMPLETED';
+export type Trend = 'BETTER' | 'WORSE' | 'SAME';
+
+export interface NamedItem {
+  id: string;
+  name: string;
+}
+
+export interface AssessmentSummary {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  frequency: AssessmentFrequency;
+  tests: string[];
+  batches: number;
+  batchesCompleted: number;
+  students: number;
+  studentsAssessed: number;
+  canEdit: boolean;
+}
+
+export interface AssessmentBatchProgress {
+  batchId: string;
+  batchName: string;
+  centerId: string;
+  centerName: string;
+  status: ScoringStatus;
+  started: boolean;
+  assessedOn?: string;
+  students: number;
+  studentsAssessed: number;
+}
+
+export interface AssessmentDetail {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  frequency: AssessmentFrequency;
+  tests: NamedItem[];
+  batches: AssessmentBatchProgress[];
+  staff: NamedItem[];
+  /** Each player counted once, even one who is in two batches. */
+  students: number;
+  studentsAssessed: number;
+  canEdit: boolean;
+  hasScores: boolean;
+}
+
+export interface AssessmentSetupOptions {
+  tests: { id: string; name: string; parameterCount: number }[];
+  classes: { id: string; name: string; batches: { id: string; name: string; students: number }[] }[];
+  staff: NamedItem[];
+}
+
+export interface ScoreCell {
+  parameterId: string;
+  value?: number;
+  option?: string;
+  comment?: string;
+}
+
+export interface ScoreSheetStudent {
+  studentId: string;
+  studentNo: number;
+  name: string;
+  /** Batch in which this student was already scored; the row is read only here. */
+  lockedBy?: string;
+  onRoster: boolean;
+  cells: ScoreCell[];
+}
+
+export interface ScoreSheet {
+  assessmentId: string;
+  assessmentName: string;
+  startDate: string;
+  endDate: string;
+  batchId: string;
+  batchName: string;
+  centerName: string;
+  status: ScoringStatus;
+  version: number;
+  assessedOn?: string;
+  reopenReason?: string;
+  editable: boolean;
+  canReopen: boolean;
+  tests: { id: string; name: string; parameters: AssessmentParameter[] }[];
+  students: ScoreSheetStudent[];
+}
+
+export interface StudentAssessmentResult {
+  parameterId: string;
+  testName: string;
+  parameterName: string;
+  area: string;
+  unit?: string;
+  scoreType: ScoreType;
+  value?: number;
+  option?: string;
+  comment?: string;
+  previousValue?: number;
+  previousOption?: string;
+  previousOn?: string;
+  trend?: Trend;
+  /** 1 to 5, where the parameter has a norm for the student's age and gender. */
+  grade?: number;
+}
+
+export interface StudentAssessment {
+  assessmentId: string;
+  assessmentName: string;
+  batchName: string;
+  assessedOn: string;
+  results: StudentAssessmentResult[];
+}
+
+export type AgeBand = 'UNDER_6' | 'AGE_6_8' | 'AGE_9_11' | 'AGE_12_14' | 'AGE_15_17' | 'ADULT';
+
+export interface ReportBlock {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  frequency: AssessmentFrequency;
+  tests: string[];
+  assessedFrom?: string;
+  assessedTo?: string;
+  students: number;
+  studentsAssessed: number;
+  staff: number;
+  batches: number;
+  batchesCompleted: number;
+  showOnHome: boolean;
+  canSetHome: boolean;
+  gradableParameters: number;
+  parametersWithNorms: number;
+}
+
+export interface ReportParameter {
+  id: string;
+  testId: string;
+  testName: string;
+  name: string;
+  area: string;
+  unit?: string;
+  scoreType: ScoreType;
+  betterWhen: BetterWhen;
+  assessed: number;
+  average?: number;
+  lowest?: number;
+  highest?: number;
+  averageGrade?: number;
+}
+
+export interface ReportStudent {
+  studentId: string;
+  studentNo: number;
+  name: string;
+  centerName: string;
+  batchName: string;
+  gender?: Gender;
+  age?: number;
+  assessedOn: string;
+  cells: { parameterId: string; value?: number; option?: string; comment?: string; grade?: number }[];
+}
+
+export interface AssessmentReport {
+  assessment: ReportBlock;
+  tests: NamedItem[];
+  classes: NamedItem[];
+  batches: { id: string; name: string; centerId: string }[];
+  parameters: ReportParameter[];
+  students: Page<ReportStudent>;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  studentId: string;
+  studentNo: number;
+  name: string;
+  centerName: string;
+  batchName: string;
+  gender?: Gender;
+  age?: number;
+  value?: number;
+  option?: string;
+  grade?: number;
+  score?: number;
+  counted?: number;
+  averageGrade?: number;
+}
+
+export interface Leaderboard {
+  parameters: number;
+  entries: Page<LeaderboardRow>;
+}
+
+export interface NormBand {
+  gender?: Gender | null;
+  ageFrom: number;
+  ageTo: number;
+  grade2: number;
+  grade3: number;
+  grade4: number;
+  grade5: number;
+}
+
+export interface NormParameter {
+  id: string;
+  name: string;
+  area: string;
+  unit?: string;
+  betterWhen: BetterWhen;
+  bands: NormBand[];
+}
+
+export interface NormSheet {
+  canEdit: boolean;
+  tests: { id: string; name: string; parameters: NormParameter[] }[];
+}
+
+export interface PerformanceDashboardData {
+  assessmentsCompleted: number;
+  sheetsCompleted: number;
+  studentsAssessed: number;
+  activeStudents: number;
+  activeAssessed: number;
+  coverage: number;
+  areas: { area: string; students: number; averageGrade: number }[];
+  top: LeaderboardRow[];
+  classes: { id: string; name: string; active: number; assessed: number; coverage: number }[];
+  home: { assessmentId: string; name: string; endDate: string; top: LeaderboardRow[] }[];
+}
+
+export type CategoryScope = 'STAFF' | 'CENTER' | 'ACADEMY';
+export type DrillStatus = 'ACTIVE' | 'INACTIVE';
+
+export interface ActivityCategory {
+  id: string;
+  parentId?: string;
+  name: string;
+  /** Names from the top of the tree, e.g. "Age › U10". */
+  path: string;
+  level: number;
+  scope: CategoryScope;
+  active: boolean;
+  /** Drills filed directly under this category. */
+  drills: number;
+}
+
+export interface DrillSummary {
+  id: string;
+  name: string;
+  objective?: string;
+  categoryId?: string;
+  category?: string;
+  status: DrillStatus;
+  coverUrl?: string;
+  pictures: number;
+  hasVideo: boolean;
+}
+
+export interface DrillDetail {
+  id: string;
+  name: string;
+  objective?: string;
+  setup?: string;
+  instructions?: string;
+  coachingPoints?: string;
+  categoryId?: string;
+  category?: string;
+  videoUrl?: string;
+  status: DrillStatus;
+  media: { fileId: string; url: string }[];
+  updatedAt: string;
+}
+
+export type CascadeType = 'DRILLS' | 'CATEGORIES' | 'TESTS';
+
+export interface CascadeChoice {
+  id: string;
+  name: string;
+}
+
+export interface CascadeOptions {
+  items: CascadeChoice[];
+  academies: CascadeChoice[];
+}
+
+export interface CascadeResult {
+  academies: { academyId: string; academy: string; copied: string[]; skipped: string[] }[];
 }

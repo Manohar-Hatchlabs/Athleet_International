@@ -21,6 +21,15 @@ import { MessagingPage } from './pages/MessagingPage';
 import { ExpensePage } from './pages/ExpensePage';
 import { RequestPage } from './pages/RequestPage';
 import { ComingSoonPage } from './pages/ComingSoonPage';
+import { AssessmentPage } from './pages/assessment/AssessmentPage';
+import { AssessmentRunPage } from './pages/assessment/AssessmentRunPage';
+import { ScoreSheetPage } from './pages/assessment/ScoreSheetPage';
+import { TestBankPage } from './pages/assessment/TestBankPage';
+import { TestDetailPage } from './pages/assessment/TestDetailPage';
+import { ReportsPage } from './pages/assessment/ReportsPage';
+import { ReportDetailPage } from './pages/assessment/ReportDetailPage';
+import { CoachingDrillsPage } from './pages/drills/CoachingDrillsPage';
+import { DrillDetailPage } from './pages/drills/DrillDetailPage';
 
 export function Loading() {
   return (
@@ -58,6 +67,16 @@ export function App() {
         <Route path="posts" element={<PostsPage />} />
         <Route path="request" element={<RequestPage />} />
         <Route path="expense" element={<ExpensePage />} />
+        <Route path="assessment" element={<AssessmentPage />} />
+        <Route path="assessment/tests" element={<TestBankPage />} />
+        <Route path="assessment/tests/:testId" element={<TestDetailPage />} />
+        <Route path="assessment/:assessmentId" element={<AssessmentRunPage />} />
+        <Route path="assessment/:assessmentId/batches/:batchId" element={<ScoreSheetPage />} />
+        <Route path="reports" element={<ComingSoonPage module="reports" />} />
+        <Route path="reports/assessments" element={<ReportsPage />} />
+        <Route path="reports/assessments/:assessmentId" element={<ReportDetailPage />} />
+        <Route path="coaching-drills" element={<CoachingDrillsPage />} />
+        <Route path="coaching-drills/:drillId" element={<DrillDetailPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="profile" element={<AcademyProfilePage />} />
         <Route path="soon/:module" element={<ComingSoonPage />} />

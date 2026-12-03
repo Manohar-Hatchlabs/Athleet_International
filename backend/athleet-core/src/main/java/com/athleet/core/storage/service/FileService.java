@@ -1,11 +1,14 @@
 package com.athleet.core.storage.service;
 
 import com.athleet.core.common.error.BusinessRuleException;
+import com.athleet.core.common.error.ForbiddenException;
 import com.athleet.core.common.error.NotFoundException;
 import com.athleet.core.common.error.TooManyRequestsException;
 import com.athleet.core.common.security.RateLimiter;
+import com.athleet.core.iam.domain.AccessLevel;
+import com.athleet.core.iam.domain.AppModule;
 import com.athleet.core.iam.service.AccessService;
-import com.athleet.core.iam.service.StaffContext;
+import com.athleet.core.iam.service.OrgAccess;
 import com.athleet.core.storage.FileStorage;
 import com.athleet.core.storage.domain.FilePurpose;
 import com.athleet.core.storage.domain.StoredFile;
@@ -18,10 +21,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -63,11 +70,11 @@ public class FileService {
 
     @Transactional
     public FileResponse upload(UUID orgId, FilePurpose purpose, MultipartFile file) {
-        StaffContext staff = access.requireStaff(orgId);
+        UUID userId = uploader(orgId, purpose);
         if ("none".equals(props.provider())) {
             throw new BusinessRuleException("UPLOADS_DISABLED", "File uploads are not enabled on this server.");
         }
-        if (!rateLimiter.tryPerMinute("upload:" + staff.userId(), UPLOADS_PER_MINUTE)) {
+        if (!rateLimiter.tryPerMinute("upload:" + userId, UPLOADS_PER_MINUTE)) {
             throw new TooManyRequestsException("Too many uploads. Please wait a minute.");
         }
         byte[] raw;
@@ -78,18 +85,76 @@ public class FileService {
         }
         byte[] jpeg = ImageUploads.normalise(file.getOriginalFilename(), file.getContentType(), raw);
 
-        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-        String key = "org/" + orgId + "/" + purpose.keyPrefix() + "/" + now.getYear() + "/"
-                + String.format("%02d", now.getMonthValue()) + "/" + UUID.randomUUID() + ".jpg";
+        String key = newKey(orgId, purpose);
         storage.put(key, jpeg);
         try {
             StoredFile saved = files.save(new StoredFile(orgId, key, purpose, ImageUploads.OUTPUT_TYPE, jpeg.length,
-                    sha256(jpeg), staff.userId()));
+                    sha256(jpeg), userId));
             return new FileResponse(saved.getId(), saved.getContentType(), saved.getSizeBytes());
         } catch (RuntimeException e) {
             storage.delete(key);
             throw e;
         }
+    }
+
+    /**
+     * A file may be uploaded by whoever may create the record that will claim it, so head office of the primary academy
+     * and platform admins can upload inside an affiliate. A selfie is different: a punch belongs to a person's own staff
+     * membership in this academy.
+     */
+    private UUID uploader(UUID orgId, FilePurpose purpose) {
+        return switch (purpose) {
+            case ATTENDANCE_SELFIE -> access.requireStaff(orgId).userId();
+            case POST_MEDIA -> access.require(orgId, AppModule.POSTS, AccessLevel.MANAGE).userId();
+            case EXPENSE_RECEIPT -> access.require(orgId, AppModule.EXPENSE, AccessLevel.MANAGE).userId();
+            case DRILL_MEDIA -> drillEditor(orgId);
+        };
+    }
+
+    /** Drills are academy-wide, so only head office may add their pictures. */
+    private UUID drillEditor(UUID orgId) {
+        OrgAccess a = access.require(orgId, AppModule.COACHING_DRILLS, AccessLevel.MANAGE);
+        if (!a.allCenters()) {
+            throw new ForbiddenException("Only head office can add drill pictures.");
+        }
+        return a.userId();
+    }
+
+    /**
+     * Copies a file into another organization, already claimed, for features that copy records between academies.
+     * Runs in the caller's transaction; the copied bytes are removed again if it does not commit. Callers check access
+     * to both organizations first.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID copy(UUID fromOrgId, UUID fileId, UUID toOrgId, UUID userId) {
+        StoredFile source = files.findByIdAndOrganizationId(fileId, fromOrgId)
+                .orElseThrow(() -> new NotFoundException("File not found."));
+        byte[] data;
+        try (InputStream in = storage.open(source.getStorageKey())) {
+            data = in.readAllBytes();
+        } catch (IOException e) {
+            throw new BusinessRuleException("INVALID_FILE", "A picture could not be read.");
+        }
+        String key = newKey(toOrgId, source.getPurpose());
+        storage.put(key, data);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    storage.delete(key);
+                }
+            }
+        });
+        StoredFile copied = new StoredFile(toOrgId, key, source.getPurpose(), source.getContentType(), data.length,
+                sha256(data), userId);
+        copied.markAttached();
+        return files.save(copied).getId();
+    }
+
+    private static String newKey(UUID orgId, FilePurpose purpose) {
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        return "org/" + orgId + "/" + purpose.keyPrefix() + "/" + now.getYear() + "/"
+                + String.format("%02d", now.getMonthValue()) + "/" + UUID.randomUUID() + ".jpg";
     }
 
     /**

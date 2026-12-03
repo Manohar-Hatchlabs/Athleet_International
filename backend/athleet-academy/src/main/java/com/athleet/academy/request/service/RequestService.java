@@ -5,6 +5,7 @@ import com.athleet.academy.center.domain.Batch;
 import com.athleet.academy.center.domain.Center;
 import com.athleet.academy.center.repository.BatchRepository;
 import com.athleet.academy.center.repository.CenterRepository;
+import com.athleet.academy.common.Approvals;
 import com.athleet.academy.common.Text;
 import com.athleet.academy.expense.domain.Expense;
 import com.athleet.academy.expense.domain.ExpenseStatus;
@@ -17,6 +18,7 @@ import com.athleet.academy.request.domain.DeleteRequest;
 import com.athleet.academy.request.domain.DeleteTargetType;
 import com.athleet.academy.request.domain.ItemRequest;
 import com.athleet.academy.request.domain.ItemRequestLine;
+import com.athleet.academy.request.domain.ItemRequestTypes;
 import com.athleet.academy.request.domain.RequestStatus;
 import com.athleet.academy.request.dto.RequestDtos.CreateDeleteRequest;
 import com.athleet.academy.request.dto.RequestDtos.CreateItemRequest;
@@ -37,6 +39,7 @@ import com.athleet.academy.student.service.StudentHistoryService;
 import com.athleet.core.audit.service.AuditService;
 import com.athleet.core.common.error.BusinessRuleException;
 import com.athleet.core.common.error.ConflictException;
+import com.athleet.core.common.error.ForbiddenException;
 import com.athleet.core.common.error.NotFoundException;
 import com.athleet.core.common.paging.PageResponse;
 import com.athleet.core.common.paging.Pages;
@@ -46,7 +49,6 @@ import com.athleet.core.iam.domain.AppUser;
 import com.athleet.core.iam.repository.AppUserRepository;
 import com.athleet.core.iam.service.AccessService;
 import com.athleet.core.iam.service.OrgAccess;
-import com.athleet.core.storage.service.FileService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
@@ -81,15 +83,15 @@ public class RequestService {
     private final CenterRepository centers;
     private final BatchRepository batches;
     private final AppUserRepository users;
-    private final FileService files;
     private final AuditService audit;
     private final EntityManager em;
+    private final Approvals approvals;
 
     public RequestService(AccessService access, ExpenseService expenseService, ExpenseRepository expenses,
                           DeleteRequestRepository deleteRequests, ItemRequestRepository itemRequests,
                           ItemRequestLineRepository itemRequestLines, StudentRepository students,
                           StudentHistoryService studentHistory, CenterRepository centers, BatchRepository batches,
-                          AppUserRepository users, FileService files, AuditService audit, EntityManager em) {
+                          AppUserRepository users, AuditService audit, EntityManager em, Approvals approvals) {
         this.access = access;
         this.expenseService = expenseService;
         this.expenses = expenses;
@@ -101,9 +103,9 @@ public class RequestService {
         this.centers = centers;
         this.batches = batches;
         this.users = users;
-        this.files = files;
         this.audit = audit;
         this.em = em;
+        this.approvals = approvals;
     }
 
     @Transactional(readOnly = true)
@@ -135,6 +137,9 @@ public class RequestService {
         if (!approved && (req.reason() == null || req.reason().trim().length() < 3)) {
             throw new BusinessRuleException("REASON_REQUIRED", "Please provide a reason when rejecting an expense.");
         }
+        if (approved) {
+            approvals.requireNotOwnRequest(a, expense.getStaffUserId());
+        }
 
         AppUser reviewer = users.findById(a.userId())
                 .orElseThrow(() -> new NotFoundException("Reviewer not found."));
@@ -148,19 +153,7 @@ public class RequestService {
         Expense saved = expenses.save(expense);
         audit.record(orgId, a.userId(), "EXPENSE", saved.getId(), approved ? "APPROVED" : "REJECTED", null);
 
-        String centerName = saved.getCenterId() != null
-                ? centers.findByIdAndOrganizationId(saved.getCenterId(), orgId).map(Center::getName).orElse(null)
-                : null;
-        String receiptUrl = saved.getReceiptFileId() != null ? files.downloadUrl(saved.getReceiptFileId()) : null;
-
-        return new ExpenseResponse(
-                saved.getId(), saved.getOrganizationId(), saved.getCenterId(), centerName,
-                saved.getStaffUserId(), saved.getStaffName(), saved.getExpenseDate(),
-                saved.getTitle(), saved.getCategory(), saved.getAmount(), saved.getDescription(),
-                saved.getReceiptFileId(), receiptUrl, saved.getStatus(),
-                saved.getReviewedByUserId(), saved.getReviewedByName(), saved.getReviewedAt(),
-                saved.getRejectionReason(), saved.getCreatedAt()
-        );
+        return expenseService.toResponse(a, saved);
     }
 
     @Transactional(readOnly = true)
@@ -197,7 +190,8 @@ public class RequestService {
         Page<DeleteRequest> result = deleteRequests.findAll(
                 spec, PageRequest.of(boundedPage, boundedSize, Sort.by(Sort.Order.desc("createdAt"))));
         Map<UUID, String> centerNames = loadCenterNames(orgId, result.getContent());
-        return PageResponse.of(result, dr -> toResponse(dr, centerNames));
+        boolean selfApprove = approvals.canSelfApprove(a);
+        return PageResponse.of(result, dr -> toResponse(a, dr, centerNames, selfApprove));
     }
 
     @Transactional
@@ -227,7 +221,7 @@ public class RequestService {
         DeleteRequest saved = deleteRequests.save(dr);
         audit.record(orgId, a.userId(), "DELETE_REQUEST", saved.getId(), "CREATED", null);
         Map<UUID, String> centerNames = loadCenterNames(orgId, List.of(saved));
-        return toResponse(saved, centerNames);
+        return toResponse(a, saved, centerNames, approvals.canSelfApprove(a));
     }
 
     @Transactional
@@ -247,6 +241,11 @@ public class RequestService {
         }
 
         if (approved) {
+            // Raising a request needs no right over the record; approving it carries out the change, so it does.
+            if (!a.can(moduleFor(dr.getTargetType()), AccessLevel.MANAGE)) {
+                throw new ForbiddenException("Missing permission to approve a " + dr.getTargetType() + " delete request");
+            }
+            approvals.requireNotOwnRequest(a, dr.getRequestedByUserId());
             executeDelete(orgId, a, dr);
         }
 
@@ -261,7 +260,7 @@ public class RequestService {
         DeleteRequest saved = deleteRequests.save(dr);
         audit.record(orgId, a.userId(), "DELETE_REQUEST", saved.getId(), approved ? "APPROVED" : "REJECTED", null);
         Map<UUID, String> centerNames = loadCenterNames(orgId, List.of(saved));
-        return toResponse(saved, centerNames);
+        return toResponse(a, saved, centerNames, approvals.canSelfApprove(a));
     }
 
     @Transactional(readOnly = true)
@@ -424,14 +423,26 @@ public class RequestService {
         return map;
     }
 
-    private DeleteRequestResponse toResponse(DeleteRequest dr, Map<UUID, String> centerNames) {
+    private static AppModule moduleFor(DeleteTargetType type) {
+        return switch (type) {
+            case STUDENT -> AppModule.STUDENT;
+            case CENTER, BATCH -> AppModule.CENTER;
+        };
+    }
+
+    private DeleteRequestResponse toResponse(OrgAccess a, DeleteRequest dr, Map<UUID, String> centerNames,
+                                             boolean selfApprove) {
+        boolean canApprove = dr.getStatus() == RequestStatus.PENDING
+                && a.can(AppModule.REQUEST, AccessLevel.MANAGE)
+                && a.can(moduleFor(dr.getTargetType()), AccessLevel.MANAGE)
+                && Approvals.mayApprove(a, dr.getRequestedByUserId(), selfApprove);
         String centerName = dr.getCenterId() != null ? centerNames.get(dr.getCenterId()) : null;
         return new DeleteRequestResponse(
                 dr.getId(), dr.getOrganizationId(), dr.getCenterId(), centerName,
                 dr.getTargetType(), dr.getTargetId(), dr.getTargetLabel(), dr.getReason(),
                 dr.getRequestedByUserId(), dr.getRequestedByName(), dr.getStatus(),
                 dr.getReviewedByUserId(), dr.getReviewedByName(), dr.getReviewedAt(),
-                dr.getReviewNote(), dr.getCreatedAt()
+                dr.getReviewNote(), dr.getCreatedAt(), canApprove
         );
     }
 
@@ -472,7 +483,9 @@ public class RequestService {
         Map<UUID, String> centerNames = loadCenterNamesByIds(orgId, result.getContent().stream()
                 .map(ItemRequest::getCenterId).filter(Objects::nonNull).collect(Collectors.toSet()));
 
-        return PageResponse.of(result, ir -> toItemResponse(ir, linesByReq.getOrDefault(ir.getId(), List.of()), centerNames));
+        boolean selfApprove = approvals.canSelfApprove(a);
+        return PageResponse.of(result,
+                ir -> toItemResponse(a, ir, linesByReq.getOrDefault(ir.getId(), List.of()), centerNames, selfApprove));
     }
 
     @Transactional
@@ -514,7 +527,7 @@ public class RequestService {
         Map<UUID, String> centerNames = saved.getCenterId() != null
                 ? loadCenterNamesByIds(orgId, Set.of(saved.getCenterId()))
                 : Map.of();
-        return toItemResponse(saved, savedLines, centerNames);
+        return toItemResponse(a, saved, savedLines, centerNames, approvals.canSelfApprove(a));
     }
 
     @Transactional
@@ -533,6 +546,10 @@ public class RequestService {
             throw new BusinessRuleException("REASON_REQUIRED", "Please provide a reason when rejecting a request.");
         }
 
+        if (approved) {
+            approvals.requireNotOwnRequest(a, ir.getRequestedByUserId());
+        }
+
         AppUser reviewer = users.findById(a.userId())
                 .orElseThrow(() -> new NotFoundException("Reviewer not found."));
         ir.setStatus(approved ? RequestStatus.APPROVED : RequestStatus.REJECTED);
@@ -548,7 +565,7 @@ public class RequestService {
         Map<UUID, String> centerNames = saved.getCenterId() != null
                 ? loadCenterNamesByIds(orgId, Set.of(saved.getCenterId()))
                 : Map.of();
-        return toItemResponse(saved, lines, centerNames);
+        return toItemResponse(a, saved, lines, centerNames, approvals.canSelfApprove(a));
     }
 
     private static jakarta.persistence.criteria.Expression<String> coalesceStr(
@@ -568,7 +585,17 @@ public class RequestService {
         return map;
     }
 
-    private ItemRequestResponse toItemResponse(ItemRequest ir, List<ItemRequestLine> lines, Map<UUID, String> centerNames) {
+    @Transactional(readOnly = true)
+    public List<String> itemTypes(UUID orgId) {
+        access.require(orgId, AppModule.REQUEST, AccessLevel.VIEW);
+        return ItemRequestTypes.ALL;
+    }
+
+    private ItemRequestResponse toItemResponse(OrgAccess a, ItemRequest ir, List<ItemRequestLine> lines,
+                                               Map<UUID, String> centerNames, boolean selfApprove) {
+        boolean canApprove = ir.getStatus() == RequestStatus.PENDING
+                && a.can(AppModule.REQUEST, AccessLevel.MANAGE)
+                && Approvals.mayApprove(a, ir.getRequestedByUserId(), selfApprove);
         String centerName = ir.getCenterId() != null ? centerNames.get(ir.getCenterId()) : null;
         List<ItemLineResponse> lineDtos = lines.stream()
                 .map(l -> new ItemLineResponse(l.getId(), l.getItemName(), l.getItemSize(), l.getQuantity(), l.getDescription()))
@@ -578,7 +605,7 @@ public class RequestService {
                 ir.getRequestFor(), ir.getNotes(), lineDtos,
                 ir.getRequestedByUserId(), ir.getRequestedByName(), ir.getStatus(),
                 ir.getReviewedByUserId(), ir.getReviewedByName(), ir.getReviewedAt(),
-                ir.getReviewNote(), ir.getCreatedAt()
+                ir.getReviewNote(), ir.getCreatedAt(), canApprove
         );
     }
 

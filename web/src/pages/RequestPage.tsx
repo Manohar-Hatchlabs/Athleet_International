@@ -47,6 +47,8 @@ const TARGET_TONE: Record<DeleteTargetType, 'blue' | 'green' | 'orange'> = {
   BATCH: 'orange',
 };
 
+const OWN_REQUEST_NOTE = 'You cannot approve your own request. Someone else needs to approve it.';
+
 function formatAmount(value: number) {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value ?? 0);
 }
@@ -141,6 +143,9 @@ function ExpenseReviewDialog({
               )}
             </Box>
           )}
+          {canManage && expense.status === 'PENDING' && !expense.canApprove && (
+            <Alert severity="info">{OWN_REQUEST_NOTE}</Alert>
+          )}
           {mode === 'reject' && (
             <TextField
               label="Rejection Reason"
@@ -161,9 +166,11 @@ function ExpenseReviewDialog({
             <Button color="error" variant="outlined" onClick={() => setMode('reject')} disabled={review.isPending}>
               Reject
             </Button>
-            <Button color="success" variant="contained" onClick={() => review.mutate(true)} disabled={review.isPending}>
-              {review.isPending ? 'Saving...' : 'Approve'}
-            </Button>
+            {expense.canApprove && (
+              <Button color="success" variant="contained" onClick={() => review.mutate(true)} disabled={review.isPending}>
+                {review.isPending ? 'Saving...' : 'Approve'}
+              </Button>
+            )}
           </>
         )}
         {canManage && expense.status === 'PENDING' && mode === 'reject' && (
@@ -319,6 +326,8 @@ function DeleteReviewDialog({
   });
 
   const typeLabel = item.targetType === 'CENTER' ? centerLabel : TARGET_LABEL[item.targetType];
+  const { can } = useOrg();
+  const mayChangeRecord = can(item.targetType === 'STUDENT' ? 'STUDENT' : 'CENTER', 'MANAGE');
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -349,7 +358,11 @@ function DeleteReviewDialog({
           </Box>
           {item.status === 'PENDING' && canManage && (
             <Alert severity="info">
-              Approving this request will {item.targetType === 'STUDENT' ? 'deregister the student' : `deactivate the ${typeLabel.toLowerCase()}`}.
+              {item.canApprove
+                ? `Approving this request will ${item.targetType === 'STUDENT' ? 'deregister the student' : `deactivate the ${typeLabel.toLowerCase()}`}.`
+                : mayChangeRecord
+                  ? OWN_REQUEST_NOTE
+                  : `Approving this needs permission to manage ${item.targetType === 'STUDENT' ? 'students' : 'classes and batches'}.`}
             </Alert>
           )}
           {item.reviewedAt && (
@@ -384,9 +397,11 @@ function DeleteReviewDialog({
             <Button color="error" variant="outlined" onClick={() => setMode('reject')} disabled={review.isPending}>
               Reject
             </Button>
-            <Button color="success" variant="contained" onClick={() => review.mutate(true)} disabled={review.isPending}>
-              {review.isPending ? 'Approving...' : 'Approve'}
-            </Button>
+            {item.canApprove && (
+              <Button color="success" variant="contained" onClick={() => review.mutate(true)} disabled={review.isPending}>
+                {review.isPending ? 'Approving...' : 'Approve'}
+              </Button>
+            )}
           </>
         )}
         {canManage && item.status === 'PENDING' && mode === 'reject' && (
@@ -407,15 +422,6 @@ function DeleteReviewDialog({
   );
 }
 
-const REQUEST_FOR_OPTIONS = [
-  'Equipment',
-  'Uniform / Kit',
-  'Training Supplies',
-  'Maintenance',
-  'Event',
-  'Other',
-];
-
 interface DraftItemLine {
   item: string;
   size: string;
@@ -432,7 +438,13 @@ function RaiseRequestDialog({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [requestFor, setRequestFor] = useState('Equipment');
+  const [chosen, setRequestFor] = useState('');
+  const typesQuery = useQuery({
+    queryKey: ['item-request-types', orgId],
+    queryFn: () => api.get<string[]>(`/orgs/${orgId}/requests/item-types`),
+  });
+  const types = typesQuery.data ?? [];
+  const requestFor = chosen || types[0] || '';
   const [lines, setLines] = useState<DraftItemLine[]>([{ item: '', size: '', qty: '1', desc: '' }]);
   const [notes, setNotes] = useState('');
   const [err, setErr] = useState('');
@@ -472,7 +484,7 @@ function RaiseRequestDialog({
             value={requestFor}
             onChange={(e) => setRequestFor(e.target.value)}
           >
-            {REQUEST_FOR_OPTIONS.map((opt) => (
+            {types.map((opt) => (
               <MenuItem key={opt} value={opt}>{opt}</MenuItem>
             ))}
           </TextField>
@@ -639,6 +651,10 @@ function ItemReviewDialog({
             </Table>
           </Box>
 
+          {canManage && item.status === 'PENDING' && !item.canApprove && (
+            <Alert severity="info">{OWN_REQUEST_NOTE}</Alert>
+          )}
+
           {item.notes && (
             <Box>
               <Typography variant="caption" color="text.secondary">Notes</Typography>
@@ -679,9 +695,11 @@ function ItemReviewDialog({
             <Button color="error" variant="outlined" onClick={() => setMode('reject')} disabled={review.isPending}>
               Reject
             </Button>
-            <Button color="success" variant="contained" onClick={() => review.mutate(true)} disabled={review.isPending}>
-              {review.isPending ? 'Approving...' : 'Approve'}
-            </Button>
+            {item.canApprove && (
+              <Button color="success" variant="contained" onClick={() => review.mutate(true)} disabled={review.isPending}>
+                {review.isPending ? 'Approving...' : 'Approve'}
+              </Button>
+            )}
           </>
         )}
         {canManage && item.status === 'PENDING' && mode === 'reject' && (

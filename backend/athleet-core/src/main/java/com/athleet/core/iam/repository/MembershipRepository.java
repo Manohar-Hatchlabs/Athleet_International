@@ -35,4 +35,11 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
               and (m.centerId is null or m.centerId = :centerId)
             """)
     List<UUID> userIdsForCenter(UUID orgId, UUID centerId, MembershipStatus status, java.util.Collection<UUID> userIds);
+
+    /** Of these users, those assigned to this center (head-office staff excluded). */
+    @Query("""
+            select m.userId from Membership m where m.organizationId = :orgId and m.status = :status and m.userId in :userIds
+              and m.centerId = :centerId
+            """)
+    List<UUID> userIdsAssignedToCenter(UUID orgId, UUID centerId, MembershipStatus status, java.util.Collection<UUID> userIds);
 }

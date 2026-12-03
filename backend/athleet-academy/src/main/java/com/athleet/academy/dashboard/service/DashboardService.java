@@ -3,6 +3,7 @@ package com.athleet.academy.dashboard.service;
 import com.athleet.academy.center.domain.Center;
 import com.athleet.academy.center.repository.BatchRepository;
 import com.athleet.academy.center.repository.CenterRepository;
+import com.athleet.academy.common.AgeBand;
 import com.athleet.academy.dashboard.dto.DashboardDtos.GeneralDashboard;
 import com.athleet.academy.dashboard.dto.DashboardDtos.HeadcountRow;
 import com.athleet.academy.dashboard.dto.DashboardDtos.UtilizationRow;
@@ -31,8 +32,6 @@ import java.util.UUID;
 
 @Service
 public class DashboardService {
-
-    private static final String[] AGE_LABELS = {"Under 6", "6-8", "9-11", "12-14", "15-17", "18+"};
 
     private final AccessService access;
     private final OrganizationRepository organizations;
@@ -136,13 +135,10 @@ public class DashboardService {
 
     private static Map<String, Long> ageBuckets(List<LocalDate> dobs) {
         Map<String, Long> m = new LinkedHashMap<>();
-        for (String l : AGE_LABELS) m.put(l, 0L);
+        for (AgeBand band : AgeBand.values()) m.put(band.label(), 0L);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         for (LocalDate d : dobs) {
-            int age = Period.between(d, today).getYears();
-            String label = age < 6 ? AGE_LABELS[0] : age <= 8 ? AGE_LABELS[1] : age <= 11 ? AGE_LABELS[2]
-                    : age <= 14 ? AGE_LABELS[3] : age <= 17 ? AGE_LABELS[4] : AGE_LABELS[5];
-            m.merge(label, 1L, Long::sum);
+            m.merge(AgeBand.of(Period.between(d, today).getYears()).label(), 1L, Long::sum);
         }
         return m;
     }
