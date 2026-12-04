@@ -79,6 +79,76 @@ export interface MyAccess {
   permissions: Partial<Record<AppModule, AccessLevel>>;
   centerId?: string;
   affiliateCount: number;
+  settings: AcademySettings;
+}
+
+export type AcademyWidget = 'HEADCOUNT' | 'UTILIZATION' | 'ATTENDANCE' | 'PERFORMANCE';
+export type StudentWidget = 'ATTENDANCE' | 'PERFORMANCE' | 'COMPETITIONS' | 'RATINGS' | 'POSTS' | 'MESSAGES';
+export type FontFamily = 'ROBOTO' | 'INTER' | 'POPPINS' | 'OPEN_SANS' | 'ARIAL' | 'GEORGIA';
+
+/** Branding colours (#RRGGBB) and font. A missing value means "as designed". */
+export interface BrandTheme {
+  fontFamily?: FontFamily;
+  pageBackground?: string;
+  pageText?: string;
+  headerBackground?: string;
+  headerText?: string;
+  cardHeaderBackground?: string;
+  cardHeaderText?: string;
+  buttonBackground?: string;
+  buttonText?: string;
+  tabUnderline?: string;
+  navHeaderBackground?: string;
+  navHeaderText?: string;
+  navHeaderMenu?: string;
+  navBackground?: string;
+  registrationBackground?: string;
+  registrationText?: string;
+  registrationHint?: string;
+}
+
+export interface AcademySettings {
+  socialMediaHandles: boolean;
+  academyWidgets: AcademyWidget[];
+  studentWidgets: StudentWidget[];
+  theme: BrandTheme;
+}
+
+export interface AppLinks {
+  playStoreUrl?: string;
+  appStoreUrl?: string;
+}
+
+export interface TermsDraft {
+  body: string;
+  version: number;
+  updatedAt: string;
+}
+
+export interface TermsVersionSummary {
+  id: string;
+  versionNo: number;
+  publishedAt: string;
+  publishedBy?: string;
+  accepted: number;
+}
+
+export interface TermsOverview {
+  draft?: TermsDraft;
+  versions: TermsVersionSummary[];
+}
+
+export interface TermsVersion {
+  id: string;
+  versionNo: number;
+  body: string;
+  publishedAt: string;
+}
+
+export interface TermsAcceptanceRow {
+  name: string;
+  email?: string;
+  acceptedAt: string;
 }
 
 export interface RoleSummary {
@@ -215,6 +285,9 @@ export interface Student {
   dominantSide?: 'LEFT' | 'RIGHT' | 'BOTH';
   medicalCondition?: string;
   kitSize?: string;
+  instagram?: string;
+  facebook?: string;
+  linkedin?: string;
   contacts: StudentContact[];
   tags: string[];
   status: StudentStatus;
@@ -1201,4 +1274,79 @@ export interface CascadeOptions {
 
 export interface CascadeResult {
   academies: { academyId: string; academy: string; copied: string[]; skipped: string[] }[];
+}
+
+/* ---------- lesson plans ---------- */
+
+export type LessonPlanStatus = 'DRAFT' | 'PUBLISHED';
+
+export interface LessonPlanSummary {
+  id: string; name: string; centerId?: string; className?: string; batchId?: string; batchName?: string;
+  planDate?: string; status: LessonPlanStatus; drills: number; totalMinutes: number; createdBy?: string; canChange: boolean;
+}
+
+export interface LessonPlanItem {
+  id: string; drillId: string; drill: string; category?: string; drillStatus: DrillStatus; coverUrl?: string;
+  objective?: string; setup?: string; instructions?: string; coachingPoints?: string; minutes: number; notes?: string;
+}
+
+export interface LessonPlanDetail {
+  id: string; name: string; centerId?: string; className?: string; batchId?: string; batchName?: string;
+  planDate?: string; objective?: string; notes?: string; status: LessonPlanStatus; totalMinutes: number;
+  createdBy?: string; items: LessonPlanItem[]; canChange: boolean; canCopy: boolean; updatedAt: string;
+}
+
+export interface LessonPlanClass { id: string; name: string; batches: { id: string; name: string }[] }
+
+export interface LessonPlanOptions { classes: LessonPlanClass[]; canCreate: boolean; academyWide: boolean }
+
+export interface CompetitionLevel { id: string; sport: string; name: string; results: number }
+export interface CompetitionRank { id: string; sport: string; label: string; points: number; results: number }
+export interface CompetitionMaster { sports: string[]; levels: CompetitionLevel[]; ranks: CompetitionRank[]; canChange: boolean }
+export interface CompetitionResult {
+  id: string; name: string; sport: string; levelId: string; level: string; rankId: string; rank: string; points: number;
+  date: string; venue?: string; notes?: string; recordedBy?: string;
+}
+export interface StudentCompetitions { items: CompetitionResult[]; totalPoints: number }
+
+export interface RatingCategory { id: string; name: string; active: boolean; ratings: number }
+export interface RatingSetup { categories: RatingCategory[]; labels: string[]; canChange: boolean }
+export interface Rating { id: string; stars: number; comment?: string; ratedOn: string; ratedBy?: string }
+export interface CategoryRatings { categoryId: string; name: string; active: boolean; current?: Rating; history: Rating[] }
+export interface StudentRatings { categories: CategoryRatings[]; overall?: number; rated: number; labels: string[] }
+
+/* ---------- reports page ---------- */
+
+export type ReportColumnKind = 'TEXT' | 'NUMBER' | 'DATE' | 'DATETIME' | 'BADGE';
+
+export interface ReportTable {
+  title: string;
+  columns: { label: string; kind: ReportColumnKind }[];
+  rows: (string | null)[][];
+  summary: { title: string; figures: { label: string; value: number }[] }[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface ReportOptions {
+  classes: { id: string; name: string; batches: { id: string; name: string }[] }[];
+  tags: string[];
+  kitSizes: string[];
+  roles: string[];
+  staff: { id: string; name: string }[];
+}
+
+export interface AttendanceTrackerReport {
+  from: string;
+  to: string;
+  days: string[];
+  summary: { totalStudents: number; presentAverage: number; absentAverage: number; attendancePercent: number };
+  rows: {
+    id: string; name: string; studentNo: string; age?: string; status: string; className?: string; batches?: string;
+    daysAttended: number; cells: TrackerCell[];
+  }[];
+  page: number;
+  size: number;
+  total: number;
 }

@@ -8,6 +8,7 @@ import com.athleet.academy.center.dto.CenterDtos.Option;
 import com.athleet.academy.center.repository.BatchRepository;
 import com.athleet.academy.center.repository.CenterRepository;
 import com.athleet.academy.common.Text;
+import com.athleet.academy.lessonplan.repository.LessonPlanRepository;
 import com.athleet.academy.student.repository.StudentRepository;
 import com.athleet.core.audit.service.AuditService;
 import com.athleet.core.common.error.BusinessRuleException;
@@ -41,15 +42,18 @@ public class CenterService implements CenterDirectory {
     private final CenterRepository centers;
     private final BatchRepository batches;
     private final StudentRepository students;
+    private final LessonPlanRepository lessonPlans;
     private final MembershipRepository memberships;
     private final AuditService audit;
 
     public CenterService(AccessService access, CenterRepository centers, BatchRepository batches,
-                         StudentRepository students, MembershipRepository memberships, AuditService audit) {
+                         StudentRepository students, LessonPlanRepository lessonPlans, MembershipRepository memberships,
+                         AuditService audit) {
         this.access = access;
         this.centers = centers;
         this.batches = batches;
         this.students = students;
+        this.lessonPlans = lessonPlans;
         this.memberships = memberships;
         this.audit = audit;
     }
@@ -135,6 +139,9 @@ public class CenterService implements CenterDirectory {
         if (batches.existsByCenterId(centerId) || students.existsByCenterId(centerId)
                 || memberships.anyForCenter(centerId, MembershipStatus.ACTIVE)) {
             throw new BusinessRuleException("CENTER_IN_USE", "Remove its batches, students and staff before deleting this class.");
+        }
+        if (lessonPlans.existsByCenterId(centerId)) {
+            throw new BusinessRuleException("CENTER_IN_USE", "Delete its lesson plans before deleting this class.");
         }
         centers.delete(c);
         audit.record(orgId, a.userId(), "CENTER", centerId, "DELETE", null);

@@ -42,8 +42,10 @@ public class DefaultRoles {
         // A Center Manager's work across every class, plus seeing the staff list. Classes, staff and roles stay with Manager and above.
         Map<AppModule, AccessLevel> clusterManager = new EnumMap<>(centerManager);
         clusterManager.put(STAFF, VIEW);
-        Map<AppModule, AccessLevel> coach = perms(VIEW, DASHBOARD, STUDENT, COACHING_DRILLS);
+        Map<AppModule, AccessLevel> coach = perms(VIEW, DASHBOARD, STUDENT);
         coach.put(ASSESSMENT, MANAGE);
+        // Lesson plans for their own class; the drill library itself stays with head office.
+        coach.put(COACHING_DRILLS, MANAGE);
         coach.put(EXPENSE, MANAGE);
         coach.put(ATTENDANCE, MANAGE);
         roles.saveAll(List.of(

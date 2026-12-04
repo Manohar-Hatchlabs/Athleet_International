@@ -176,8 +176,8 @@ export function ReportDetailPage() {
                 </TableRow>
               );
             })}
-            <TableRow sx={{ bgcolor: '#F5F8FC' }}>
-              <TableCell sx={{ pl: 3, fontWeight: 700, position: 'sticky', left: 0, bgcolor: '#F5F8FC' }}>Average</TableCell>
+            <TableRow sx={{ bgcolor: '#F4F8FC' }}>
+              <TableCell sx={{ pl: 3, fontWeight: 700, position: 'sticky', left: 0, bgcolor: '#F4F8FC' }}>Average</TableCell>
               <TableCell sx={{ color: BRAND.muted }}>{centerId || batchId || access.centerId ? 'Shown group' : 'All students'}</TableCell>
               {r.parameters.map((p) => (
                 <TableCell key={p.id} align="center" sx={{ fontWeight: 700 }}>

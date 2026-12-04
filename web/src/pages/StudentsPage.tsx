@@ -17,6 +17,7 @@ import {
 import { useBatchOptions, useCenterOptions } from '../components/options';
 import { StudentDialog } from './StudentDialog';
 import { TagsDialog } from './StudentRecords';
+import { RateStudentDialog } from './competition/StudentRating';
 import { IdCardDialog } from './StudentIdCard';
 import { TransferDialog } from './StudentTransfer';
 import { BulkDialog, ImportDialog } from './StudentBulk';
@@ -129,6 +130,7 @@ export function StudentsPage() {
   const [tagsFor, setTagsFor] = useState<Student | null>(null);
   const [cardFor, setCardFor] = useState<Student | null>(null);
   const [transferFor, setTransferFor] = useState<Student | null>(null);
+  const [rateFor, setRateFor] = useState<StudentSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -176,6 +178,7 @@ export function StudentsPage() {
       if (action === 'deregister') setDeregFor(row);
       if (action === 'approve') approve.mutate(row.id);
       if (action === 'attendance') setAttendanceFor(row);
+      if (action === 'rate') setRateFor(row);
     } catch (e) {
       setActionError(errorMessage(e));
     }
@@ -307,6 +310,7 @@ export function StudentsPage() {
         {manage && <MenuItem onClick={() => menu && act('transfer', menu.row)}>Transfer Student</MenuItem>}
         {viewAttendance && <MenuItem onClick={() => menu && act('attendance', menu.row)}>Attendance</MenuItem>}
         {manage && <MenuItem onClick={() => menu && act('tags', menu.row)}>Tag Student</MenuItem>}
+        {manage && <MenuItem onClick={() => menu && act('rate', menu.row)}>Rate Student</MenuItem>}
         <MenuItem onClick={() => menu && act('injuries', menu.row)}>Injury Log</MenuItem>
         <MenuItem onClick={() => menu && act('history', menu.row)}>Student History</MenuItem>
         <MenuItem onClick={() => menu && act('idcard', menu.row)}>ID Card</MenuItem>
@@ -318,6 +322,7 @@ export function StudentsPage() {
       <DeregisterDialog student={deregFor} onClose={() => setDeregFor(null)} />
       <StudentMonthDialog student={attendanceFor} onClose={() => setAttendanceFor(null)} />
       <TagsDialog student={tagsFor} onClose={() => setTagsFor(null)} />
+      {rateFor && <RateStudentDialog student={{ id: rateFor.id, name: `${rateFor.firstName} ${rateFor.lastName ?? ''}`.trim() }} onClose={() => setRateFor(null)} />}
       <IdCardDialog student={cardFor} onClose={() => setCardFor(null)} />
       <TransferDialog student={transferFor} onClose={() => setTransferFor(null)} />
       <BulkDialog open={bulkOpen} status={status} ids={selected} onClose={() => setBulkOpen(false)}

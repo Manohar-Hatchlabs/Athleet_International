@@ -82,6 +82,8 @@ public class AuthService {
         if (encoder.upgradeEncoding(user.getPasswordHash())) {
             user.changePassword(encoder.encode(password));
         }
+        // Only a sign-in with a password counts; refreshing a session does not.
+        users.recordLogin(user.getId(), Instant.now());
         log.info("Login succeeded userId={}", user.getId());
         return issue(user);
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import {
   Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, InputAdornment,
-  Paper, Popover, Stack, TextField, Tooltip, Typography, type SxProps, type Theme,
+  Paper, Popover, Stack, TextField, Tooltip, Typography, useTheme, type SxProps, type Theme,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
@@ -15,19 +15,20 @@ import { BRAND } from '../theme';
 
 /* ---------- page chrome ---------- */
 
-/** Short orange bar used under titles across the app. */
+/** Short bar used under titles across the app: orange, or the academy's underline colour. */
 export function Underline({ width = 48, sx }: { width?: number; sx?: SxProps<Theme> }) {
-  return <Box sx={{ width, height: 3, borderRadius: 2, bgcolor: BRAND.orange, ...sx }} />;
+  return <Box sx={{ width, height: 3, borderRadius: 2, bgcolor: (t) => t.surfaces.accentBar, ...sx }} />;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+  const { surfaces } = useTheme();
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }}
-      spacing={2} sx={{ mb: 3 }}>
+      spacing={2} sx={{ mb: 3, ...(surfaces.pageHeaderBg && { bgcolor: surfaces.pageHeaderBg, borderRadius: 2, px: 3, py: 2.5 }) }}>
       <Box>
-        <Typography component="h1" sx={{ fontSize: { xs: 26, md: 32 }, fontWeight: 700, lineHeight: 1.2, color: '#111' }}>{title}</Typography>
+        <Typography component="h1" sx={{ fontSize: { xs: 26, md: 32 }, fontWeight: 700, lineHeight: 1.2, color: surfaces.pageHeaderText ?? surfaces.pageText ?? '#111' }}>{title}</Typography>
         <Underline sx={{ mt: 0.75 }} />
-        {subtitle && <Typography sx={{ mt: 1.5, fontSize: 14, color: BRAND.primary }}>{subtitle}</Typography>}
+        {subtitle && <Typography sx={{ mt: 1.5, fontSize: 14, color: surfaces.pageHeaderText ?? 'primary.main' }}>{subtitle}</Typography>}
       </Box>
       {actions && <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>{actions}</Stack>}
     </Stack>
@@ -76,10 +77,10 @@ export function RoundButton({ title, onClick, tone, active, children }: {
       <IconButton aria-label={title} onClick={onClick}
         sx={{
           width: 40, height: 40,
-          bgcolor: add ? BRAND.red : active ? BRAND.primary : alpha(BRAND.primary, 0.08),
-          color: add || active ? '#fff' : BRAND.primary,
-          boxShadow: add ? '0 4px 10px rgba(239,68,68,0.35)' : 'none',
-          '&:hover': { bgcolor: add ? '#DC2626' : active ? BRAND.primary : alpha(BRAND.primary, 0.16) },
+          bgcolor: (t) => (add ? BRAND.red : active ? t.palette.primary.main : alpha(t.palette.primary.main, 0.08)),
+          color: add ? '#fff' : active ? 'primary.contrastText' : 'primary.main',
+          boxShadow: add ? '0 4px 10px rgba(231,76,60,0.35)' : 'none',
+          '&:hover': { bgcolor: (t) => (add ? BRAND.redDark : active ? t.palette.primary.main : alpha(t.palette.primary.main, 0.16)) },
         }}>
         {children}
       </IconButton>
@@ -140,9 +141,9 @@ export function SquarePagination({ page, size, total, onPage }: { page: number; 
   const nums = Array.from({ length: Math.min(5, pages) }, (_, i) => start + i);
   const sq = (active = false) => ({
     width: 36, height: 36, borderRadius: '4px', fontSize: 14, fontWeight: 500,
-    bgcolor: active ? BRAND.primary : alpha(BRAND.primary, 0.06),
-    color: active ? '#fff' : BRAND.primary,
-    '&.Mui-disabled': { color: alpha(BRAND.primary, 0.3) },
+    bgcolor: (t: Theme) => (active ? t.palette.primary.main : alpha(t.palette.primary.main, 0.06)),
+    color: active ? 'primary.contrastText' : 'primary.main',
+    '&.Mui-disabled': { color: (t: Theme) => alpha(t.palette.primary.main, 0.3) },
   });
   return (
     <Stack direction="row" spacing={1.5} justifyContent="flex-end" alignItems="center" sx={{ px: 3, py: 2.5 }}>
@@ -167,14 +168,15 @@ export function Segmented<T extends string | number>({ value, options, onChange 
   value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void;
 }) {
   return (
-    <Stack direction="row" role="tablist" sx={{ bgcolor: alpha(BRAND.primary, 0.06), borderRadius: 999, p: 0.5, display: 'inline-flex', flexWrap: 'wrap' }}>
+    // Its own white backing keeps the unselected labels readable on a coloured page or header.
+    <Stack direction="row" role="tablist" sx={{ bgcolor: '#fff', backgroundImage: (t) => `linear-gradient(${alpha(t.palette.primary.main, 0.06)}, ${alpha(t.palette.primary.main, 0.06)})`, borderRadius: 999, p: 0.5, display: 'inline-flex', flexWrap: 'wrap' }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <ButtonBase key={String(o.value)} role="tab" aria-selected={on} onClick={() => onChange(o.value)}
             sx={{
               px: 2, py: 0.75, borderRadius: 999, fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap',
-              color: on ? '#fff' : BRAND.primary, bgcolor: on ? BRAND.primary : 'transparent',
+              color: on ? 'primary.contrastText' : 'primary.main', bgcolor: on ? 'primary.main' : 'transparent',
               transition: 'background-color .15s',
             }}>
             {o.label}
@@ -257,21 +259,23 @@ export function CountPill({ value, color = 'pink', onClick }: { value: ReactNode
 export function SectionCard({ title, info, action, children, sx, bodySx }: {
   title: ReactNode; info?: string; action?: ReactNode; children: ReactNode; sx?: SxProps<Theme>; bodySx?: SxProps<Theme>;
 }) {
+  const { surfaces } = useTheme();
   return (
     <Panel sx={{ height: '100%', display: 'flex', flexDirection: 'column', ...sx }}>
-      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={{ px: 3, pt: 3 }}>
+      <Stack direction="row" alignItems="flex-start" justifyContent="space-between"
+        sx={{ px: 3, pt: 3, ...(surfaces.cardHeaderBg && { bgcolor: surfaces.cardHeaderBg, py: 2 }) }}>
         <Box>
           <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography sx={{ fontSize: 20, fontWeight: 700, color: '#111' }}>{title}</Typography>
+            <Typography sx={{ fontSize: 20, fontWeight: 700, color: surfaces.cardHeaderText ?? '#111' }}>{title}</Typography>
             {info && (
-              <Tooltip title={info}><InfoOutlinedIcon sx={{ fontSize: 20, color: BRAND.muted }} aria-label={info} /></Tooltip>
+              <Tooltip title={info}><InfoOutlinedIcon sx={{ fontSize: 20, color: surfaces.cardHeaderText ?? BRAND.muted }} aria-label={info} /></Tooltip>
             )}
           </Stack>
           <Underline width={42} sx={{ mt: 1 }} />
         </Box>
         {action}
       </Stack>
-      <Box sx={{ p: 3, pt: 2, flexGrow: 1, ...bodySx }}>{children}</Box>
+      <Box sx={{ p: 3, pt: 2, ...(surfaces.cardHeaderBg && { pt: 3 }), flexGrow: 1, ...bodySx }}>{children}</Box>
     </Panel>
   );
 }

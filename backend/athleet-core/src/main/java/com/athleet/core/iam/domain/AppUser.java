@@ -47,6 +47,10 @@ public class AppUser extends BaseEntity {
     @Column(name = "password_changed_at")
     private Instant passwordChangedAt;
 
+    /** Written only by {@code AppUserRepository.recordLogin}, so signing in does not bump the record's version. */
+    @Column(name = "last_login_at", insertable = false, updatable = false)
+    private Instant lastLoginAt;
+
     protected AppUser() {
     }
 

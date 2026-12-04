@@ -621,10 +621,10 @@ export function ExpensePage() {
             sx={{
               width: 40,
               height: 40,
-              bgcolor: BRAND.primary,
-              color: '#fff',
-              boxShadow: '0 4px 10px rgba(43,108,176,0.28)',
-              '&:hover': { bgcolor: '#235A96' },
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              boxShadow: '0 4px 10px rgba(42,108,179,0.28)',
+              '&:hover': { bgcolor: 'primary.dark' },
             }}
           >
             <FilterAltOutlinedIcon fontSize="small" />
@@ -640,7 +640,7 @@ export function ExpensePage() {
               height: 40,
               bgcolor: BRAND.red,
               color: '#fff',
-              boxShadow: '0 4px 10px rgba(239,68,68,0.32)',
+              boxShadow: '0 4px 10px rgba(231,76,60,0.32)',
               '&:hover': { bgcolor: '#DC2626' },
             }}
           >

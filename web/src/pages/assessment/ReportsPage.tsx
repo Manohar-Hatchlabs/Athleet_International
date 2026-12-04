@@ -81,7 +81,7 @@ function Block({ block: b, onHome, busy, onNorms }: {
           <Meta icon={<AutorenewIcon />} text="Frequency : One Time" />
         </Stack>
       </Box>
-      <Box sx={{ bgcolor: '#F5F8FC', px: 3, py: 2.5, display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
+      <Box sx={{ bgcolor: '#F4F8FC', px: 3, py: 2.5, display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
         <Figure color={BRAND.pink} icon={<CalendarMonthOutlinedIcon />} label="Assessment Date" value={dates} />
         <Figure color={BRAND.green} icon={<GroupsOutlinedIcon />} label="Attendees"
           value={`${b.students.toLocaleString()} Students / ${b.staff} Staff`} />

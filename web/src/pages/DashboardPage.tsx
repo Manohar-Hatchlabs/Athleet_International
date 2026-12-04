@@ -11,7 +11,7 @@ import type { GeneralDashboard } from '../api/types';
 import { useOrg } from '../org/OrgContext';
 import { isPrimaryView } from '../components/Shell';
 import { Loading } from '../App';
-import { CountPill, EmptyState, PageHeader, SectionCard, Segmented } from '../components/common';
+import { CountPill, EmptyState, PageHeader, Panel, SectionCard, Segmented } from '../components/common';
 import { BarChart, DonutChart } from '../components/charts';
 import { AttendanceDashboard } from './attendance/AttendanceDashboard';
 import { PerformanceDashboard } from './assessment/PerformanceDashboard';
@@ -202,18 +202,34 @@ const SUBTITLE: Record<DashTab, string> = {
 export function DashboardPage() {
   const { orgId, access, can, centerLabel } = useOrg();
   const primary = isPrimaryView(access);
-  const [tab, setTab] = useState<DashTab>('HEADCOUNT');
+  const [chosen, setTab] = useState<DashTab>('HEADCOUNT');
+  // Settings > Dashboard Configuration decides which widgets the academy shows; the role decides who may see them.
+  const shown = access.settings.academyWidgets;
+  const tabs = ([
+    { value: 'HEADCOUNT', label: 'Headcount' },
+    { value: 'UTILIZATION', label: 'Utilization' },
+    ...(can('ATTENDANCE') ? [{ value: 'ATTENDANCE' as const, label: 'Attendance' }] : []),
+    ...(can('ASSESSMENT') ? [{ value: 'PERFORMANCE' as const, label: 'Performance' }] : []),
+  ] satisfies { value: DashTab; label: string }[]).filter((t) => shown.includes(t.value));
+  const tab: DashTab | undefined = tabs.some((t) => t.value === chosen) ? chosen : tabs[0]?.value;
   const { data, isLoading, isError } = useQuery({
     queryKey: ['dashboard', orgId, primary],
     queryFn: () => api.get<GeneralDashboard>(`/orgs/${orgId}/dashboard/general`, { includeAffiliates: primary }),
     enabled: tab === 'HEADCOUNT' || tab === 'UTILIZATION',
   });
-  const tabs: { value: DashTab; label: string }[] = [
-    { value: 'HEADCOUNT', label: 'Headcount' },
-    { value: 'UTILIZATION', label: 'Utilization' },
-    ...(can('ATTENDANCE') ? [{ value: 'ATTENDANCE' as const, label: 'Attendance' }] : []),
-    ...(can('ASSESSMENT') ? [{ value: 'PERFORMANCE' as const, label: 'Performance' }] : []),
-  ];
+
+  if (!tab) {
+    return (
+      <>
+        <PageHeader title="Dashboard" />
+        <Panel>
+          <EmptyState text={can('SETTINGS', 'MANAGE') && !access.centerId
+            ? 'All dashboard widgets are switched off. Turn them on in Settings > Dashboard Configuration.'
+            : 'There is nothing to show on the dashboard.'} />
+        </Panel>
+      </>
+    );
+  }
 
   return (
     <>
