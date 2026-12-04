@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Alert, Avatar, Box, Button, Chip, Grid2 as Grid, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography,
+  Alert, Avatar, Box, Button, Chip, Grid2 as Grid, Link as MuiLink, Stack, Table, TableBody, TableCell, TableHead, TableRow,
+  Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -22,17 +23,24 @@ import { StudentHistory, StudentInjuries, TagsDialog } from './StudentRecords';
 import { IdCardDialog } from './StudentIdCard';
 import { BRAND } from '../theme';
 import { StudentPerformance } from './assessment/StudentPerformance';
+import { StudentCompetitionsTab } from './competition/StudentCompetitions';
+import { StudentRatingTab } from './competition/StudentRating';
 
-const TABS = ['DETAILS', 'CONTACTS', 'TRAINING', 'ATTENDANCE', 'PERFORMANCE', 'INJURIES', 'HISTORY'] as const;
+const TABS = ['DETAILS', 'CONTACTS', 'TRAINING', 'ATTENDANCE', 'PERFORMANCE', 'COMPETITIONS', 'RATING', 'INJURIES', 'HISTORY'] as const;
 type ProfileTab = (typeof TABS)[number];
 
 const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 const phone = (code?: string, mobile?: string) => (mobile ? `${code ?? ''} ${mobile}`.trim() : undefined);
 
+/** A social media handle: full https links open in a new tab, user names are shown as typed. */
+const social = (value?: string) => (value?.startsWith('https://')
+  ? <MuiLink href={value} target="_blank" rel="noopener noreferrer">{value}</MuiLink>
+  : value);
+
 export const STATUS_TONE: Record<StudentStatus, Tone> = { ACTIVE: 'green', SUBMITTED: 'blue', INACTIVE: 'grey', DEREGISTERED: 'red' };
 
 function Details({ s, centerLabel }: { s: Student; centerLabel: string }) {
-  const { fmtDate } = useOrg();
+  const { fmtDate, access } = useOrg();
   return (
     <Grid container spacing={3}>
       <Grid size={{ xs: 12, md: 6 }}>
@@ -69,6 +77,17 @@ function Details({ s, centerLabel }: { s: Student; centerLabel: string }) {
           </SectionCard>
         </Stack>
       </Grid>
+      {access.settings.socialMediaHandles && (
+        <Grid size={12}>
+          <SectionCard title="Social Media">
+            <KeyValueList rows={[
+              { label: 'Instagram', value: social(s.instagram) },
+              { label: 'Facebook', value: social(s.facebook) },
+              { label: 'LinkedIn', value: social(s.linkedin) },
+            ]} />
+          </SectionCard>
+        </Grid>
+      )}
       <Grid size={12}>
         <SectionCard title="Medical Condition">
           <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: s.medicalCondition ? 'text.primary' : 'text.secondary' }}>
@@ -211,6 +230,8 @@ export function StudentProfilePage() {
       {tab === 'TRAINING' && <Training days={trainingDays} />}
       {tab === 'ATTENDANCE' && <SectionCard title="Attendance"><StudentMonthPanel studentId={s.id} /></SectionCard>}
       {tab === 'PERFORMANCE' && <StudentPerformance studentId={s.id} />}
+      {tab === 'COMPETITIONS' && <StudentCompetitionsTab studentId={s.id} manage={editable} />}
+      {tab === 'RATING' && <StudentRatingTab studentId={s.id} name={name} manage={editable} />}
       {tab === 'INJURIES' && <StudentInjuries studentId={s.id} manage={editable} />}
       {tab === 'HISTORY' && <StudentHistory studentId={s.id} />}
 

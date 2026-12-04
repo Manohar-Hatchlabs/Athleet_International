@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 /**
  * Moves a student between academies of the same group (a primary organization and its affiliates).
  * The caller needs Student manage in both academies; the student takes contacts and injuries along.
- * Past attendance stays with the academy where it was recorded.
+ * Past attendance, competition results and ratings stay with the academy where they were recorded.
  */
 @Service
 public class StudentTransferService {

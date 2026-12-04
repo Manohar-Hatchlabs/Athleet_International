@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import {
-  Alert, Button, ButtonBase, FormControlLabel, Grid2 as Grid, MenuItem, Stack, Switch, TextField,
+  Alert, Button, ButtonBase, Divider, FormControlLabel, Grid2 as Grid, MenuItem, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
@@ -9,6 +9,12 @@ import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlin
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import CallSplitOutlinedIcon from '@mui/icons-material/CallSplitOutlined';
+import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
+import StarOutlineIcon from '@mui/icons-material/StarOutline';
+import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined';
+import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
+import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
+import DashboardCustomizeOutlinedIcon from '@mui/icons-material/DashboardCustomizeOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { useOrg } from '../org/OrgContext';
@@ -22,11 +28,19 @@ import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { isPrimaryView } from '../components/Shell';
 import { CategorySettings } from './drills/CategorySettings';
 import { CascadeSettings } from './drills/CascadeSettings';
+import { CompetitionMasterSettings } from './competition/CompetitionMasterSettings';
+import { RatingSettings } from './competition/RatingSettings';
+import { AppearanceSettings } from './settings/AppearanceSettings';
+import { MobileAppsSettings } from './settings/MobileAppsSettings';
+import { SocialMediaSettings } from './settings/SocialMediaSettings';
+import { TermsSettings } from './settings/TermsSettings';
+import { DashboardSettings } from './settings/DashboardSettings';
 
 /** Common choices; the academy's saved currency is always offered too (the API accepts any 3-letter ISO code). */
 const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
 
-type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE';
+type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE' | 'COMPETITION' | 'RATING'
+  | 'MOBILE_APPS' | 'SOCIAL' | 'TERMS' | 'DASHBOARD';
 
 /** Only the sections the backend supports today; others are added as their APIs land. */
 const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
@@ -36,6 +50,12 @@ const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
   { key: 'NOTIFICATIONS', label: 'Notifications', icon: <NotificationsNoneOutlinedIcon /> },
   { key: 'CATEGORIES', label: 'Activity Categories', icon: <AccountTreeOutlinedIcon /> },
   { key: 'CASCADE', label: 'Cascade Activities', icon: <CallSplitOutlinedIcon /> },
+  { key: 'COMPETITION', label: 'Competition / Rank Master', icon: <EmojiEventsOutlinedIcon /> },
+  { key: 'RATING', label: 'Student Rating Categories', icon: <StarOutlineIcon /> },
+  { key: 'MOBILE_APPS', label: 'Mobile Apps', icon: <PhoneIphoneOutlinedIcon /> },
+  { key: 'SOCIAL', label: 'Social Media Handles', icon: <ShareOutlinedIcon /> },
+  { key: 'TERMS', label: 'Terms & Conditions', icon: <GavelOutlinedIcon /> },
+  { key: 'DASHBOARD', label: 'Dashboard Configuration', icon: <DashboardCustomizeOutlinedIcon /> },
 ];
 
 function AttendanceConfigForm({ manage }: { manage: boolean }) {
@@ -155,8 +175,8 @@ export function SettingsPage() {
                   <ButtonBase key={s.key} onClick={() => setSection(s.key)} aria-current={on ? 'page' : undefined}
                     sx={{
                       justifyContent: 'flex-start', gap: 1.5, px: 2, py: 1.25, borderRadius: '6px', fontSize: 14, textAlign: 'left',
-                      bgcolor: on ? BRAND.primary : 'transparent', color: on ? '#fff' : BRAND.text,
-                      '& svg': { fontSize: 20 }, '&:hover': { bgcolor: on ? BRAND.primary : alpha(BRAND.primary, 0.06) },
+                      bgcolor: on ? 'primary.main' : 'transparent', color: on ? 'primary.contrastText' : BRAND.text,
+                      '& svg': { fontSize: 20 }, '&:hover': { bgcolor: (t) => (on ? t.palette.primary.main : alpha(t.palette.primary.main, 0.06)) },
                     }}>
                     {s.icon}{s.label}
                   </ButtonBase>
@@ -172,6 +192,12 @@ export function SettingsPage() {
                 : section === 'NOTIFICATIONS' ? <NotificationSettingsSection orgId={orgId} manage={manage} />
                 : section === 'CATEGORIES' ? <CategorySettings />
                 : section === 'CASCADE' ? <CascadeSettings />
+                : section === 'COMPETITION' ? <CompetitionMasterSettings />
+                : section === 'RATING' ? <RatingSettings />
+                : section === 'MOBILE_APPS' ? <MobileAppsSettings />
+                : section === 'SOCIAL' ? <SocialMediaSettings />
+                : section === 'TERMS' ? <TermsSettings />
+                : section === 'DASHBOARD' ? <DashboardSettings />
                 : (
                 <Grid container spacing={2}>
                   {msg && <Grid size={12}><Alert severity={msg.ok ? 'success' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Alert></Grid>}
@@ -191,6 +217,11 @@ export function SettingsPage() {
                       onChange={(e) => setV({ ...v, centerLabel: e.target.value })} inputProps={{ maxLength: 30 }} />
                   </Grid>
                   {manage && <Grid size={12}><Button variant="contained" disabled={save.isPending} onClick={() => save.mutate()}>Save</Button></Grid>}
+                  <Grid size={12}>
+                    <Divider sx={{ my: 1.5 }} />
+                    <Typography sx={{ fontSize: 17, fontWeight: 700, mb: 2 }}>Colours and font</Typography>
+                    <AppearanceSettings />
+                  </Grid>
                 </Grid>
               )}
           </SectionCard>

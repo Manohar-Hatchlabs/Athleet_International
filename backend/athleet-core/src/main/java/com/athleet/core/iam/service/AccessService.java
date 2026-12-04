@@ -95,6 +95,30 @@ public class AccessService {
         return find(organizationId).map(a -> a.allCenters() && a.can(module, level)).orElse(false);
     }
 
+    /** For academy-wide definitions: the permission, held through a role that reaches every center. */
+    @Transactional(readOnly = true)
+    public OrgAccess requireAcademyWide(UUID organizationId, AppModule module, AccessLevel level, String refusal) {
+        OrgAccess access = require(organizationId, module, level);
+        if (!access.allCenters()) {
+            throw new ForbiddenException(refusal);
+        }
+        return access;
+    }
+
+    /**
+     * Anyone who belongs to the academy, including students and parents who have no admin access: for the few things
+     * everybody reads or does for themself. Returns the caller's user id.
+     */
+    @Transactional(readOnly = true)
+    public UUID requireMember(UUID organizationId) {
+        UUID userId = currentUser.require().id();
+        if (find(organizationId).isPresent() || memberships
+                .findByUserIdAndOrganizationIdAndStatus(userId, organizationId, MembershipStatus.ACTIVE).isPresent()) {
+            return userId;
+        }
+        throw new NotFoundException("Organization not found.");
+    }
+
     /**
      * Whether the caller is the academy Owner (the built-in head-office role, here or in the primary academy) or a
      * platform admin. Nobody sits above them, so rules such as "someone else must approve your request" skip them.
