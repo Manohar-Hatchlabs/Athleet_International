@@ -15,6 +15,7 @@ import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined';
 import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
 import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
 import DashboardCustomizeOutlinedIcon from '@mui/icons-material/DashboardCustomizeOutlined';
+import CurrencyRupeeOutlinedIcon from '@mui/icons-material/CurrencyRupeeOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, fieldErrors } from '../api/client';
 import { useOrg } from '../org/OrgContext';
@@ -35,12 +36,14 @@ import { MobileAppsSettings } from './settings/MobileAppsSettings';
 import { SocialMediaSettings } from './settings/SocialMediaSettings';
 import { TermsSettings } from './settings/TermsSettings';
 import { DashboardSettings } from './settings/DashboardSettings';
+import { FeeSettingsSection } from './FeeSettingsSection';
 
 /** Common choices; the academy's saved currency is always offered too (the API accepts any 3-letter ISO code). */
 const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
 
 type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE' | 'COMPETITION' | 'RATING'
   | 'MOBILE_APPS' | 'SOCIAL' | 'TERMS' | 'DASHBOARD';
+type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE' | 'FEES';
 
 /** Only the sections the backend supports today; others are added as their APIs land. */
 const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
@@ -48,6 +51,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
   { key: 'UNIQUE_ID', label: 'Player Unique ID', icon: <BadgeOutlinedIcon /> },
   { key: 'ATTENDANCE', label: 'Attendance Configuration', icon: <EventAvailableOutlinedIcon /> },
   { key: 'NOTIFICATIONS', label: 'Notifications', icon: <NotificationsNoneOutlinedIcon /> },
+  { key: 'FEES', label: 'Fee Settings', icon: <CurrencyRupeeOutlinedIcon /> },
   { key: 'CATEGORIES', label: 'Activity Categories', icon: <AccountTreeOutlinedIcon /> },
   { key: 'CASCADE', label: 'Cascade Activities', icon: <CallSplitOutlinedIcon /> },
   { key: 'COMPETITION', label: 'Competition / Rank Master', icon: <EmojiEventsOutlinedIcon /> },
@@ -190,6 +194,7 @@ export function SettingsPage() {
               {section === 'ATTENDANCE' ? <AttendanceConfigForm manage={manage} />
                 : section === 'UNIQUE_ID' ? <UniqueIdForm manage={manage} />
                 : section === 'NOTIFICATIONS' ? <NotificationSettingsSection orgId={orgId} manage={manage} />
+                : section === 'FEES' ? <FeeSettingsSection orgId={orgId} manage={manage} />
                 : section === 'CATEGORIES' ? <CategorySettings />
                 : section === 'CASCADE' ? <CascadeSettings />
                 : section === 'COMPETITION' ? <CompetitionMasterSettings />

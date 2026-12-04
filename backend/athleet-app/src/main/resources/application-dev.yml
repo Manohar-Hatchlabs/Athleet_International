@@ -9,6 +9,10 @@ athleet:
   storage:
     provider: ${STORAGE_PROVIDER:local}
 
+spring:
+  flyway:
+    out-of-order: true
+
 springdoc:
   api-docs:
     enabled: true

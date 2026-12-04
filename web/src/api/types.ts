@@ -1,6 +1,6 @@
 export type AppModule =
   | 'DASHBOARD' | 'STUDENT' | 'CENTER' | 'ROLE' | 'STAFF' | 'REPORTS' | 'REQUEST' | 'EXPENSE'
-  | 'MESSAGING' | 'POSTS' | 'ASSESSMENT' | 'COACHING_DRILLS' | 'SETTINGS' | 'ATTENDANCE' | 'ATTENDANCE_APPROVAL';
+  | 'MESSAGING' | 'POSTS' | 'ASSESSMENT' | 'COACHING_DRILLS' | 'SETTINGS' | 'ATTENDANCE' | 'ATTENDANCE_APPROVAL' | 'FEES';
 export type AccessLevel = 'NONE' | 'VIEW' | 'MANAGE';
 export type RoleType = 'HEAD_OFFICE' | 'CENTER' | 'STUDENT';
 export type ActiveStatus = 'ACTIVE' | 'INACTIVE';
@@ -23,6 +23,7 @@ export const MODULES: { key: AppModule; label: string }[] = [
   { key: 'POSTS', label: 'Posts' },
   { key: 'ASSESSMENT', label: 'Assessment' },
   { key: 'COACHING_DRILLS', label: 'Coaching Drills' },
+  { key: 'FEES', label: 'Fees' },
   { key: 'SETTINGS', label: 'Settings' },
 ];
 
@@ -680,6 +681,171 @@ export interface FileUploadResponse {
   id: string;
   contentType: string;
   sizeBytes: number;
+}
+
+// ---- fees ----
+
+export type BillingCycle = 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUAL' | 'ONE_TIME' | 'SESSION_PACK';
+export type AssignmentStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+export type OrderType = 'FEE_INVOICE' | 'SALES_ORDER';
+export type InvoiceStatus = 'DUE' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'WAIVED' | 'WRITTEN_OFF' | 'CANCELLED' | 'REFUNDED';
+export type PaymentMode = 'ONLINE_RAZORPAY' | 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'CHEQUE';
+export type PaymentStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+export type ChequeStatus = 'PENDING' | 'DEPOSITED' | 'CLEARED' | 'BOUNCED' | 'CANCELLED';
+
+export interface FeeSettings {
+  onlinePaymentsEnabled: boolean;
+  partialPaymentsAllowed: boolean;
+  taxEnabled: boolean;
+  taxName: string;
+  taxPercent: number;
+  taxInclusive: boolean;
+  gstin?: string;
+  invoicePrefix: string;
+  receiptPrefix: string;
+  revenueSharePercent: number;
+  paymentProvider: string;
+}
+
+export interface FeePlan {
+  id: string;
+  name: string;
+  description?: string;
+  billingCycle: BillingCycle;
+  amount: number;
+  sessionCount?: number;
+  currency: string;
+  taxApplicable: boolean;
+  active: boolean;
+}
+
+export interface StudentFeeAssignment {
+  id: string;
+  studentId: string;
+  studentName: string;
+  centerId: string;
+  feePlanId: string;
+  feePlanName: string;
+  billingCycle: BillingCycle;
+  startDate: string;
+  nextDueDate: string;
+  totalSessions?: number;
+  usedSessions: number;
+  remainingSessions?: number;
+  emiInstallments: number;
+  customAmount?: number;
+  status: AssignmentStatus;
+}
+
+export interface FeeInvoice {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentNo: number;
+  centerId: string;
+  centerName: string;
+  assignmentId?: string;
+  invoiceNumber: string;
+  financialYear: string;
+  orderType: OrderType;
+  description: string;
+  baseAmount: number;
+  discountAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  waivedAmount: number;
+  balanceDue: number;
+  dueDate: string;
+  extendedDueDate?: string;
+  extensionReason?: string;
+  exemptionReason?: string;
+  writeOffReason?: string;
+  installmentNo: number;
+  installmentTotal: number;
+  status: InvoiceStatus;
+  createdAt: string;
+}
+
+export interface FeePayment {
+  id: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  studentId: string;
+  studentName: string;
+  centerId: string;
+  receiptNumber?: string;
+  amount: number;
+  paymentMode: PaymentMode;
+  status: PaymentStatus;
+  gatewayOrderId?: string;
+  gatewayPaymentId?: string;
+  paymentLinkUrl?: string;
+  referenceNo?: string;
+  paidAt?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface OnlineOrderResponse {
+  paymentId: string;
+  orderId: string;
+  paymentLinkUrl?: string;
+  keyId?: string;
+  amount: number;
+  currency: string;
+  provider: string;
+}
+
+export interface FeeReceipt {
+  paymentId: string;
+  receiptNumber: string;
+  invoiceNumber: string;
+  financialYear: string;
+  organizationName: string;
+  gstin?: string;
+  studentName: string;
+  studentNo: number;
+  centerName: string;
+  description: string;
+  baseAmount: number;
+  discountAmount: number;
+  taxAmount: number;
+  totalInvoiceAmount: number;
+  amountPaid: number;
+  paymentMode: PaymentMode;
+  referenceNo?: string;
+  paidAt: string;
+}
+
+export interface FeeCheque {
+  id: string;
+  paymentId: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  studentId: string;
+  studentName: string;
+  centerId: string;
+  chequeNumber: string;
+  bankName: string;
+  branchName?: string;
+  chequeDate: string;
+  amount: number;
+  status: ChequeStatus;
+  clearedAt?: string;
+  bounceReason?: string;
+}
+
+export interface FeeSummaryReport {
+  totalInvoiced: number;
+  totalCollected: number;
+  totalWaived: number;
+  totalWrittenOff: number;
+  totalOutstanding: number;
+  totalTaxCollected: number;
+  revenueShareAmount: number;
+  pendingChequesCount: number;
+  pendingChequesAmount: number;
 }
 
 export type ExpenseStatus = 'PENDING' | 'APPROVED' | 'REJECTED';

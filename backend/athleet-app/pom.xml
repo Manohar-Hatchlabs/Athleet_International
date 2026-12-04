@@ -24,6 +24,10 @@
             <artifactId>athleet-academy</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.athleet</groupId>
+            <artifactId>athleet-fees</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>

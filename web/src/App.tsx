@@ -37,6 +37,7 @@ import { ReportsLauncher } from './pages/reports/ReportsLauncher';
 import { TableReportPage } from './pages/reports/TableReportPage';
 import { AttendanceTrackerPage } from './pages/reports/AttendanceTrackerPage';
 import { ReportsOnly } from './pages/reports/shared';
+import { FeesPage } from './pages/FeesPage';
 
 export function Loading() {
   return (
@@ -90,6 +91,7 @@ export function App() {
         <Route path="coaching-drills/lesson-plans/new" element={<LessonPlanEditorPage />} />
         <Route path="coaching-drills/lesson-plans/:planId" element={<LessonPlanPage />} />
         <Route path="coaching-drills/lesson-plans/:planId/edit" element={<LessonPlanEditorPage />} />
+        <Route path="fees" element={<FeesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="profile" element={<AcademyProfilePage />} />
         <Route path="soon/:module" element={<ComingSoonPage />} />
