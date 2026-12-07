@@ -442,8 +442,6 @@ extensions, exemptions, sales orders, EMI, revenue share, session-based billing 
   own layouts), the report screens without a design (built in 5G with our own layouts), tournaments, competition tracker,
   expense approval dialog, request filters. Capture these
   (structure only) before building the matching screens.
-- **Coach: batch filter on Students is empty.** The default Coach role has no Classes view, so the class and batch
-  lookups behind the filter are refused (403) and the Batch list has nothing to choose.
 - **No automated tests or CI yet.** Add them when the team decides to; until then, smoke-test the API and the UI by hand.
   The Phase 2 API end-to-end runner (106 steps) is a Python script kept outside the repo; turning it into repo tests
   (or a CI job against a throw-away database) is the quickest way to protect Phases 1 and 2 from regressions.

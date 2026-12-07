@@ -57,6 +57,19 @@ public class AccessService {
         return access;
     }
 
+    /**
+     * Any staff role with at least View on some module: the bar for pick-list lookups (class and batch names) that many
+     * modules need, such as a Coach filtering Students by batch without Classes access. Center scoping still applies.
+     */
+    @Transactional(readOnly = true)
+    public OrgAccess requireAnyView(UUID organizationId) {
+        OrgAccess access = resolve(organizationId);
+        if (access.permissions().values().stream().noneMatch(l -> l.allows(AccessLevel.VIEW))) {
+            throw new ForbiddenException("Missing permission: no module access");
+        }
+        return access;
+    }
+
     @Transactional(readOnly = true)
     public OrgAccess resolve(UUID organizationId) {
         return find(organizationId).orElseThrow(() -> new NotFoundException("Organization not found."));

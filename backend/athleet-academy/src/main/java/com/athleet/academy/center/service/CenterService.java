@@ -87,7 +87,7 @@ public class CenterService implements CenterDirectory {
     /** Dropdown options, limited to the caller's center when they hold a center role. */
     @Transactional(readOnly = true)
     public List<Option> options(UUID orgId) {
-        OrgAccess a = access.require(orgId, AppModule.CENTER, AccessLevel.VIEW);
+        OrgAccess a = access.requireAnyView(orgId);
         return centers.search(orgId, a.centerId(), null, Pages.of(0, Pages.MAX_SIZE, null, SORTS, Sort.by("name")))
                 .map(c -> new Option(c.getId(), c.getName(), null)).getContent();
     }
