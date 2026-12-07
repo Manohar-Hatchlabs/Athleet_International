@@ -47,7 +47,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D2. Manager gets Settings: View
 
-- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
+- **Date:** 2026-12-07 · **Status:** Done (2026-12-07) · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Only Owner and Admin can open Settings. Should Manager get access?
 - **Recommended:** View only. **Decided:** View only.
 - **Why:** Managers need to see how the academy is configured (fees, attendance rules, notifications); changing it

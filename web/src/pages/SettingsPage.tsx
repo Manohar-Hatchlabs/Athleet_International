@@ -149,7 +149,7 @@ export function SettingsPage() {
   const manage = can('SETTINGS', 'MANAGE');
   const navigate = useNavigate();
   // Cascading copies from a primary academy to its children, so it is offered only in the Primary view to head office.
-  const sections = SECTIONS.filter((s) => s.key !== 'CASCADE' || (manage && allCenters && isPrimaryView(access)));
+  const sections = SECTIONS.filter((s) => s.key !== 'CASCADE' || (can('SETTINGS') && allCenters && isPrimaryView(access)));
   const [params, setParams] = useSearchParams();
   const section: SectionKey = sections.find((s) => s.key === params.get('section'))?.key ?? 'BRANDING';
   const setSection = (key: SectionKey) => setParams(key === 'BRANDING' ? {} : { section: key }, { replace: true });

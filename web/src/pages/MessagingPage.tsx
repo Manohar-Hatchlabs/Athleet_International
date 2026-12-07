@@ -479,7 +479,7 @@ export function MessagingPage() {
                           {t.subject && <Typography variant="body2" fontWeight={500}>{t.subject}</Typography>}
                           <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>{t.body}</Typography>
                         </Box>
-                        {manage && (
+                        {t.canDelete && (
                           <IconButton size="small" color="error" onClick={() => deleteTemplateMut.mutate(t.id)} aria-label="Delete template">
                             <DeleteIcon fontSize="small" />
                           </IconButton>
