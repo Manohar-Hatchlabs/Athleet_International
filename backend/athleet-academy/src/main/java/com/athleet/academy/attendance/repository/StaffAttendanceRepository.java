@@ -1,5 +1,6 @@
 package com.athleet.academy.attendance.repository;
 
+import com.athleet.core.iam.service.CenterScope;
 import com.athleet.academy.attendance.domain.StaffAttendance;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,9 +33,9 @@ public interface StaffAttendanceRepository extends JpaRepository<StaffAttendance
 
     @Query("""
             select a from StaffAttendance a where a.organizationId = :orgId
-              and (:centerId is null or a.centerId = :centerId)
+              and (:#{#scope.all()} = true or a.centerId in :#{#scope.ids()})
               and (:userId is null or a.userId = :userId)
               and a.workDate >= :from and a.workDate <= :to
             """)
-    Page<StaffAttendance> search(UUID orgId, UUID centerId, UUID userId, LocalDate from, LocalDate to, Pageable pageable);
+    Page<StaffAttendance> search(UUID orgId, CenterScope scope, UUID userId, LocalDate from, LocalDate to, Pageable pageable);
 }

@@ -132,7 +132,7 @@ public class LessonPlanService {
         OrgAccess a = requireView(orgId);
         List<Center> classes = centers.findByOrganizationIdInOrderByNameAsc(List.of(orgId)).stream()
                 .filter(c -> c.getStatus() == ActiveStatus.ACTIVE)
-                .filter(c -> a.allCenters() || c.getId().equals(a.centerId())).toList();
+                .filter(c -> a.inScope(c.getId())).toList();
         List<Batch> inScope = classes.isEmpty() ? List.of()
                 : batches.findByCenterIdInOrderByNameAsc(classes.stream().map(Center::getId).toList()).stream()
                 .filter(b -> b.getStatus() == ActiveStatus.ACTIVE).toList();
@@ -226,16 +226,18 @@ public class LessonPlanService {
     }
 
     /**
-     * The class and batch a plan is for. A class role always writes for its own class. A batch names its class when
-     * none is given. A newly chosen class or batch must be active; one the plan already has may stay.
+     * The class and batch a plan is for. A class role always writes for one of its own classes (its only one when it
+     * names none). A batch names its class when none is given. A newly chosen class or batch must be active; one the
+     * plan already has may stay.
      */
     private Target target(OrgAccess a, LessonPlan p, UUID wantedCenter, UUID batchId) {
         UUID centerId = wantedCenter;
         if (!a.allCenters()) {
             if (wantedCenter != null) {
                 a.requireCenter(wantedCenter);
+            } else {
+                centerId = a.fixedCenter();
             }
-            centerId = a.centerId();
         }
         Batch batch = null;
         if (batchId != null) {
@@ -249,6 +251,10 @@ public class LessonPlanService {
             } else if (!batch.getCenterId().equals(centerId)) {
                 throw new BusinessRuleException("BATCH_NOT_IN_CLASS", "That batch belongs to another class.");
             }
+        }
+        if (centerId == null && !a.allCenters()) {
+            // Only head office writes academy-wide plans; a cluster role with several classes must pick one.
+            throw new BusinessRuleException("CENTER_REQUIRED", "Choose the class for this plan.");
         }
         if (centerId != null) {
             Center center = centers.findByIdAndOrganizationId(centerId, a.organizationId())
@@ -293,12 +299,12 @@ public class LessonPlanService {
             return true;
         }
         return p.getCenterId() == null ? p.getStatus() == LessonPlanStatus.PUBLISHED
-                : p.getCenterId().equals(a.centerId());
+                : a.inScope(p.getCenterId());
     }
 
     private static boolean mayChange(OrgAccess a, LessonPlan p) {
         return a.can(AppModule.COACHING_DRILLS, AccessLevel.MANAGE)
-                && (a.allCenters() || Objects.equals(p.getCenterId(), a.centerId()));
+                && (a.allCenters() || (p.getCenterId() != null && a.inScope(p.getCenterId())));
     }
 
     /** Only academy-wide plans can be visible to a class role without being theirs. */
@@ -329,7 +335,7 @@ public class LessonPlanService {
             where.add(cb.equal(root.get("organizationId"), a.organizationId()));
             if (!a.allCenters()) {
                 where.add(cb.or(
-                        cb.equal(root.get("centerId"), a.centerId()),
+                        root.get("centerId").in(a.scope().ids()),
                         cb.and(cb.isNull(root.get("centerId")),
                                 cb.equal(root.get("status"), LessonPlanStatus.PUBLISHED))));
             }

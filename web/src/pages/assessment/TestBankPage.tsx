@@ -23,8 +23,8 @@ type StatusTab = 'ALL' | TestStatus;
 
 /** The test bank is shared by the whole academy, so only head-office users may change it. */
 export function useCanEditTestBank() {
-  const { can, access } = useOrg();
-  return can('ASSESSMENT', 'MANAGE') && !access.centerId;
+  const { can, allCenters } = useOrg();
+  return can('ASSESSMENT', 'MANAGE') && allCenters;
 }
 
 export function TestBankPage() {

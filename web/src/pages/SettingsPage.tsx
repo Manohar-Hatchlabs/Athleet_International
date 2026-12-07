@@ -143,13 +143,13 @@ function UniqueIdForm({ manage }: { manage: boolean }) {
 }
 
 export function SettingsPage() {
-  const { orgId, access, can } = useOrg();
+  const { orgId, access, allCenters, can } = useOrg();
   const qc = useQueryClient();
   const org = access.organization;
   const manage = can('SETTINGS', 'MANAGE');
   const navigate = useNavigate();
   // Cascading copies from a primary academy to its children, so it is offered only in the Primary view to head office.
-  const sections = SECTIONS.filter((s) => s.key !== 'CASCADE' || (manage && !access.centerId && isPrimaryView(access)));
+  const sections = SECTIONS.filter((s) => s.key !== 'CASCADE' || (manage && allCenters && isPrimaryView(access)));
   const [params, setParams] = useSearchParams();
   const section: SectionKey = sections.find((s) => s.key === params.get('section'))?.key ?? 'BRANDING';
   const setSection = (key: SectionKey) => setParams(key === 'BRANDING' ? {} : { section: key }, { replace: true });

@@ -1,5 +1,6 @@
 package com.athleet.academy.attendance.service;
 
+import com.athleet.core.iam.service.CenterScope;
 import com.athleet.academy.attendance.domain.AttendanceSession;
 import com.athleet.academy.attendance.domain.MarkStatus;
 import com.athleet.academy.attendance.domain.SessionStatus;
@@ -116,9 +117,9 @@ public class AttendanceReportService {
                 if (access.can(aff.getId(), AppModule.ATTENDANCE, AccessLevel.VIEW)) orgNames.put(aff.getId(), aff.getName());
             }
         }
-        UUID centerScope = a.centerId();
+        CenterScope centerScope = a.scope();
         List<Center> centerList = centers.findByOrganizationIdInOrderByNameAsc(orgNames.keySet()).stream()
-                .filter(c -> centerScope == null || c.getId().equals(centerScope)).toList();
+                .filter(c -> centerScope.contains(c.getId())).toList();
         Map<UUID, Center> centerById = centerList.stream().collect(Collectors.toMap(Center::getId, c -> c));
         LocalDate today = clock.today();
 
@@ -129,7 +130,7 @@ public class AttendanceReportService {
                 .collect(Collectors.toMap(AttendanceSession::getBatchId, s -> s));
         Map<UUID, long[]> counts = counts(sessionByBatch.values().stream().map(AttendanceSession::getId).toList());
         List<StaffAttendance> todayShifts = shifts.findByOrganizationIdInAndWorkDateOrderByInAtAsc(orgNames.keySet(), today).stream()
-                .filter(s -> centerScope == null || centerScope.equals(s.getCenterId())).toList();
+                .filter(s -> centerScope.all() || centerScope.contains(s.getCenterId())).toList();
 
         Set<UUID> userIds = new HashSet<>();
         todays.forEach(b -> userIds.addAll(b.getCoachUserIds()));
@@ -148,7 +149,7 @@ public class AttendanceReportService {
             groupNames.putAll(orgNames);
         } else {
             centerList.forEach(c -> groupNames.put(c.getId(), c.getName()));
-            if (centerScope == null && todayShifts.stream().anyMatch(s -> s.getCenterId() == null)) {
+            if (centerScope.all() && todayShifts.stream().anyMatch(s -> s.getCenterId() == null)) {
                 groupNames.put(orgId, "Head office");
             }
         }
@@ -209,11 +210,7 @@ public class AttendanceReportService {
         if (to.isBefore(from) || from.plusDays(MAX_TRACKER_DAYS - 1L).isBefore(to)) {
             throw new BusinessRuleException("INVALID_RANGE", "Choose a range of at most " + MAX_TRACKER_DAYS + " days.");
         }
-        UUID scopeCenter = centerId;
-        if (!a.allCenters()) {
-            if (centerId != null) a.requireCenter(centerId);
-            scopeCenter = a.centerId();
-        }
+        CenterScope scopeCenter = a.scope(centerId);
         int pageSize = Math.min(Math.max(size, 1), MAX_TRACKER_PAGE);
         List<LocalDate> days = from.datesUntil(to.plusDays(1)).toList();
         PersonStatus st = status == null ? PersonStatus.ACTIVE : status;
@@ -222,8 +219,8 @@ public class AttendanceReportService {
                 : staffGrid(orgId, from, to, days, scopeCenter, st, search, page, pageSize);
     }
 
-    private TrackerGrid studentGrid(UUID orgId, LocalDate from, LocalDate to, List<LocalDate> days, UUID centerId, UUID batchId,
-                                    PersonStatus status, String search, int page, int size) {
+    private TrackerGrid studentGrid(UUID orgId, LocalDate from, LocalDate to, List<LocalDate> days, CenterScope centerId,
+                                    UUID batchId, PersonStatus status, String search, int page, int size) {
         StudentStatus ss = status == PersonStatus.ACTIVE ? StudentStatus.ACTIVE : StudentStatus.DEREGISTERED;
         Page<Student> result = students.search(orgId, ss, centerId, batchId, Text.likePattern(search),
                 Pages.of(page, size, null, Map.of(), Sort.by("firstName").and(Sort.by("id"))));
@@ -262,7 +259,7 @@ public class AttendanceReportService {
         }).toList(), result.getNumber(), result.getSize(), result.getTotalElements());
     }
 
-    private TrackerGrid staffGrid(UUID orgId, LocalDate from, LocalDate to, List<LocalDate> days, UUID centerId,
+    private TrackerGrid staffGrid(UUID orgId, LocalDate from, LocalDate to, List<LocalDate> days, CenterScope centerId,
                                   PersonStatus status, String search, int page, int size) {
         MembershipStatus ms = status == PersonStatus.ACTIVE ? MembershipStatus.ACTIVE : MembershipStatus.DEREGISTERED;
         PageResponse<StaffResponse> people = staffQuery.search(orgId, search, ms, centerId, page, size);

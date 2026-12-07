@@ -75,7 +75,7 @@ function AcceptancesDialog({ summary, onClose }: { summary: TermsVersionSummary;
 }
 
 export function TermsSettings() {
-  const { orgId, access, fmtDateTime } = useOrg();
+  const { orgId, allCenters, fmtDateTime } = useOrg();
   const canChange = useCanChangeSettings();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['terms', orgId], queryFn: () => api.get<TermsOverview>(`/orgs/${orgId}/terms`) });
@@ -188,7 +188,7 @@ export function TermsSettings() {
                     <TableCell align="center">{v.accepted}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       <Button size="small" aria-label={`View version ${v.versionNo}`} onClick={() => setViewing(v)}>View</Button>
-                      {!access.centerId && (
+                      {allCenters && (
                         <Button size="small" aria-label={`Acceptances of version ${v.versionNo}`} onClick={() => setAccepted(v)}>Acceptances</Button>
                       )}
                     </TableCell>

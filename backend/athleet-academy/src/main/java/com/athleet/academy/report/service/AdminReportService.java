@@ -1,5 +1,6 @@
 package com.athleet.academy.report.service;
 
+import com.athleet.core.iam.service.CenterScope;
 import com.athleet.academy.attendance.dto.AttendanceDtos.PersonStatus;
 import com.athleet.academy.attendance.dto.AttendanceDtos.TrackerCell;
 import com.athleet.academy.attendance.dto.AttendanceDtos.TrackerGrid;
@@ -100,7 +101,7 @@ public class AdminReportService {
         boolean seesStudents = a.can(AppModule.STUDENT, AccessLevel.VIEW);
         boolean seesStaff = a.can(AppModule.STAFF, AccessLevel.VIEW);
         boolean seesAttendance = a.can(AppModule.ATTENDANCE, AccessLevel.VIEW);
-        UUID center = a.centerId();
+        CenterScope center = a.scope();
         return new ReportOptions(queries.classOptions(orgId, center),
                 seesStudents ? queries.tagOptions(orgId, center) : List.of(),
                 seesStudents ? queries.kitSizeOptions(orgId, center) : List.of(),
@@ -164,25 +165,22 @@ public class AdminReportService {
         if (f.from() != null && f.to() != null && f.to().isBefore(f.from())) {
             throw new BusinessRuleException("INVALID_RANGE", "The end date is before the start date.");
         }
-        // Lesson plans: a class role also sees published academy-wide plans, so its class is passed separately.
-        UUID center = type == ReportType.ACTIVITY_STATUS ? requested(a, f.centerId()) : scoped(a, f.centerId());
-        return query(a, f, center);
+        // Lesson plans: a class role also sees published academy-wide plans, so its classes are passed separately and
+        // the class filter alone narrows the rows.
+        CenterScope centers = type == ReportType.ACTIVITY_STATUS ? requested(a, f.centerId()) : a.scope(f.centerId());
+        return query(a, f, centers);
     }
 
-    private static UUID requested(OrgAccess a, UUID centerId) {
-        if (centerId != null) {
-            a.requireCenter(centerId);
+    private static CenterScope requested(OrgAccess a, UUID centerId) {
+        if (centerId == null) {
+            return CenterScope.everyCenter();
         }
-        return centerId;
+        a.requireCenter(centerId);
+        return CenterScope.one(centerId);
     }
 
-    private static UUID scoped(OrgAccess a, UUID centerId) {
-        UUID asked = requested(a, centerId);
-        return a.allCenters() ? asked : a.centerId();
-    }
-
-    private static Query query(OrgAccess a, ReportFilter f, UUID centerId) {
-        return new Query(a.organizationId(), centerId, a.centerId(), f.batchId(), f.from(), f.to(),
+    private static Query query(OrgAccess a, ReportFilter f, CenterScope centers) {
+        return new Query(a.organizationId(), centers, a.scope(), f.batchId(), f.from(), f.to(),
                 startOf(f.from()), f.to() == null ? null : startOf(f.to().plusDays(1)), Text.likePattern(f.search()),
                 Text.clean(f.status()), Text.clean(f.tag()), Text.clean(f.kitSize()), Text.likePattern(f.reason()),
                 Text.clean(f.channel()), Text.clean(f.scope()), f.userId(), a.userId(), a.allCenters(),
@@ -287,7 +285,7 @@ public class AdminReportService {
         TrackerGrid grid = attendance.tracker(orgId, TrackerType.STUDENT, from, to, centerId, batchId, st, search, page, size);
         ReportFilter f = new ReportFilter(centerId, batchId, from, to, search, st.name(), null, null, null, null, null,
                 null, null, null, null);
-        AttendanceTotals t = queries.attendanceTotals(query(a, f, scoped(a, centerId)));
+        AttendanceTotals t = queries.attendanceTotals(query(a, f, a.scope(centerId)));
         return new AttendanceTrackerReport(grid.from(), grid.to(), grid.days(), summary(t), trackerStudents(orgId, grid),
                 grid.page(), grid.size(), grid.total());
     }

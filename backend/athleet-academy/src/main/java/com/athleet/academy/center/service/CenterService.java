@@ -67,7 +67,7 @@ public class CenterService implements CenterDirectory {
     @Transactional(readOnly = true)
     public PageResponse<CenterSummary> list(UUID orgId, String search, int page, int size, String sort) {
         OrgAccess a = access.require(orgId, AppModule.CENTER, AccessLevel.VIEW);
-        Page<Center> result = centers.search(orgId, a.centerId(), Text.likePattern(search),
+        Page<Center> result = centers.search(orgId, a.scope(), Text.likePattern(search),
                 Pages.of(page, size, sort, SORTS, Sort.by("name").and(Sort.by("id"))));
         List<UUID> ids = result.getContent().stream().map(Center::getId).toList();
         Map<UUID, long[]> stats = new HashMap<>();
@@ -84,11 +84,11 @@ public class CenterService implements CenterDirectory {
         });
     }
 
-    /** Dropdown options, limited to the caller's center when they hold a center role. */
+    /** Dropdown options, limited to the caller's centers when they hold a center or cluster role. */
     @Transactional(readOnly = true)
     public List<Option> options(UUID orgId) {
         OrgAccess a = access.requireAnyView(orgId);
-        return centers.search(orgId, a.centerId(), null, Pages.of(0, Pages.MAX_SIZE, null, SORTS, Sort.by("name")))
+        return centers.search(orgId, a.scope(), null, Pages.of(0, Pages.MAX_SIZE, null, SORTS, Sort.by("name")))
                 .map(c -> new Option(c.getId(), c.getName(), null)).getContent();
     }
 

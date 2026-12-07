@@ -33,7 +33,9 @@ function NewMessageWizard({
   onSent: (count: number, channel: MessageChannel) => void;
 }) {
   const [step, setStep] = useState(0);
-  const [scope, setScope] = useState<RecipientScope>(centerRestrictedId ? 'CENTER' : 'ACADEMY');
+  // Only head office messages the whole academy; class and cluster roles message their own classes or batches.
+  const academyAllowed = useOrg().allCenters;
+  const [scope, setScope] = useState<RecipientScope>(academyAllowed ? 'ACADEMY' : 'CENTER');
   const [centerId, setCenterId] = useState(centerRestrictedId ?? '');
   const [batchId, setBatchId] = useState('');
   const [selectedStudents, setSelectedStudents] = useState<StudentSummary[]>([]);
@@ -129,7 +131,7 @@ function NewMessageWizard({
               value={scope}
               onChange={(e) => { setScope(e.target.value as RecipientScope); setBatchId(''); }}
             >
-              {!centerRestrictedId && <MenuItem value="ACADEMY">Academy</MenuItem>}
+              {academyAllowed && <MenuItem value="ACADEMY">Academy</MenuItem>}
               <MenuItem value="CENTER">{centerLabel}</MenuItem>
               <MenuItem value="BATCH">Batch</MenuItem>
               <MenuItem value="STUDENT_STAFF">Student / Staff</MenuItem>

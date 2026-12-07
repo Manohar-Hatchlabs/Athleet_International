@@ -1,5 +1,6 @@
 package com.athleet.academy.report.repository;
 
+import com.athleet.core.iam.service.CenterScope;
 import com.athleet.academy.report.dto.AdminReportDtos.ClassOption;
 import com.athleet.academy.report.dto.AdminReportDtos.Figure;
 import com.athleet.academy.report.dto.AdminReportDtos.Named;
@@ -30,7 +31,11 @@ import java.util.UUID;
 public class AdminReportQueries {
 
     /** The bound values of one report run. Everything but the academy may be null. */
-    public record Query(UUID orgId, UUID centerId, UUID ownCenterId, UUID batchId, LocalDate from, LocalDate to,
+    /**
+     * @param centers the classes the report covers: the viewer's classes narrowed to the class filter
+     * @param own     the viewer's own classes (lesson plans and messages also show what reaches beyond them)
+     */
+    public record Query(UUID orgId, CenterScope centers, CenterScope own, UUID batchId, LocalDate from, LocalDate to,
                         OffsetDateTime fromTime, OffsetDateTime toTime, String search, String status, String tag,
                         String kitSize, String reason, String channel, String scope, UUID userId, UUID viewerId,
                         boolean allCenters, boolean students, boolean staff, String audience, String role,
@@ -54,7 +59,7 @@ public class AdminReportQueries {
     /** Students of the academy, narrowed by class, batch and the same search as the student list. */
     private static final String STUDENT_SCOPE = """
             s.organization_id = :orgId
-            and (cast(:centerId as uuid) is null or s.center_id = cast(:centerId as uuid))
+            and (cast(:filterAll as boolean) or s.center_id in (:centerIds))
             and (cast(:batchId as uuid) is null or exists (
                   select 1 from student_batch x where x.student_id = s.id and x.batch_id = cast(:batchId as uuid)))
             and (cast(:search as varchar) is null
@@ -158,7 +163,7 @@ public class AdminReportQueries {
                from student_batch sb join student s on s.id = sb.student_id
                where sb.batch_id = b.id and s.status = 'ACTIVE') r on true
              where b.organization_id = :orgId
-             and (cast(:centerId as uuid) is null or b.center_id = cast(:centerId as uuid))
+             and (cast(:filterAll as boolean) or b.center_id in (:centerIds))
              and (cast(:status as varchar) is null or b.status = cast(:status as varchar))
              and (cast(:search as varchar) is null or lower(b.name) like :search or lower(c.name) like :search)
             """;
@@ -186,9 +191,9 @@ public class AdminReportQueries {
              from message_campaign m
              where m.organization_id = :orgId
              and (cast(:allCenters as boolean) or m.sender_user_id = :viewerId
-                  or (m.recipient_scope = 'CENTER' and m.target_id = cast(:ownCenterId as uuid))
+                  or (m.recipient_scope = 'CENTER' and m.target_id in (:ownCenterIds))
                   or (m.recipient_scope = 'BATCH' and m.target_id in (
-                        select b.id from batch b where b.organization_id = :orgId and b.center_id = cast(:ownCenterId as uuid))))
+                        select b.id from batch b where b.organization_id = :orgId and b.center_id in (:ownCenterIds))))
              and (cast(:channel as varchar) is null or m.channel = cast(:channel as varchar))
              and (cast(:scope as varchar) is null or m.recipient_scope = cast(:scope as varchar))
              and (cast(:fromTime as timestamptz) is null or m.sent_at >= cast(:fromTime as timestamptz))
@@ -220,7 +225,7 @@ public class AdminReportQueries {
              left join membership mb on mb.user_id = a.user_id and mb.organization_id = a.organization_id
              left join role r on r.id = mb.role_id
              where a.organization_id = :orgId
-             and (cast(:centerId as uuid) is null or a.center_id = cast(:centerId as uuid))
+             and (cast(:filterAll as boolean) or a.center_id in (:centerIds))
              and (cast(:userId as uuid) is null or a.user_id = cast(:userId as uuid))
              and (cast(:from as date) is null or a.work_date >= cast(:from as date))
              and (cast(:to as date) is null or a.work_date <= cast(:to as date))
@@ -256,9 +261,9 @@ public class AdminReportQueries {
                select count(*) as drills, coalesce(sum(i.duration_minutes), 0) as minutes
                from lesson_plan_item i where i.plan_id = p.id) t on true
              where p.organization_id = :orgId
-             and (cast(:ownCenterId as uuid) is null or p.center_id = cast(:ownCenterId as uuid)
+             and (cast(:allCenters as boolean) or p.center_id in (:ownCenterIds)
                   or (p.center_id is null and p.status = 'PUBLISHED'))
-             and (cast(:centerId as uuid) is null or p.center_id = cast(:centerId as uuid))
+             and (cast(:filterAll as boolean) or p.center_id in (:centerIds))
              and (cast(:batchId as uuid) is null or p.batch_id = cast(:batchId as uuid))
              and (cast(:status as varchar) is null or p.status = cast(:status as varchar))
              and (cast(:from as date) is null or p.plan_date >= cast(:from as date))
@@ -287,13 +292,13 @@ public class AdminReportQueries {
                      coalesce(s.email, u.email) as email, s.country_code, s.mobile, 'Student' as role_name, u.last_login_at
               from student s left join app_user u on u.id = s.user_id
               where cast(:students as boolean) and s.organization_id = :orgId and s.status = 'ACTIVE'
-                and (cast(:centerId as uuid) is null or s.center_id = cast(:centerId as uuid))
+                and (cast(:filterAll as boolean) or s.center_id in (:centerIds))
               union all
               select 'STAFF', mb.id, concat_ws(' ', u.first_name, u.last_name), cast(null as varchar),
                      u.email, u.country_code, u.mobile, r.name, u.last_login_at
               from membership mb join app_user u on u.id = mb.user_id join role r on r.id = mb.role_id
               where cast(:staff as boolean) and mb.organization_id = :orgId and mb.status = 'ACTIVE' and r.role_type <> 'STUDENT'
-                and (cast(:centerId as uuid) is null or mb.center_id = cast(:centerId as uuid))
+                and (cast(:filterAll as boolean) or mb.center_id in (:centerIds))
             )
             """;
 
@@ -340,20 +345,20 @@ public class AdminReportQueries {
     private static final String CLASS_OPTIONS = """
             select c.id as class_id, c.name as class_name, b.id as batch_id, b.name as batch_name
             from center c left join batch b on b.center_id = c.id
-            where c.organization_id = :orgId and (cast(:centerId as uuid) is null or c.id = cast(:centerId as uuid))
+            where c.organization_id = :orgId and (cast(:filterAll as boolean) or c.id in (:centerIds))
             order by c.name, c.id, b.name
             """;
 
     private static final String TAG_OPTIONS = """
             select min(t.tag) from student_tag t join student s on s.id = t.student_id
-            where s.organization_id = :orgId and (cast(:centerId as uuid) is null or s.center_id = cast(:centerId as uuid))
+            where s.organization_id = :orgId and (cast(:filterAll as boolean) or s.center_id in (:centerIds))
             group by lower(t.tag) order by lower(t.tag) limit 500
             """;
 
     private static final String KIT_OPTIONS = """
             select distinct trim(s.kit_size) from student s
             where s.organization_id = :orgId and coalesce(trim(s.kit_size), '') <> ''
-            and (cast(:centerId as uuid) is null or s.center_id = cast(:centerId as uuid))
+            and (cast(:filterAll as boolean) or s.center_id in (:centerIds))
             order by 1 limit 100
             """;
 
@@ -364,7 +369,7 @@ public class AdminReportQueries {
     private static final String STAFF_OPTIONS = """
             select u.id, concat_ws(' ', u.first_name, u.last_name) as name from app_user u
             where exists (select 1 from staff_attendance a where a.user_id = u.id and a.organization_id = :orgId
-                          and (cast(:centerId as uuid) is null or a.center_id = cast(:centerId as uuid)))
+                          and (cast(:filterAll as boolean) or a.center_id in (:centerIds)))
             order by name, u.id limit 500
             """;
 
@@ -476,9 +481,9 @@ public class AdminReportQueries {
 
     // ---------------------------------------------------------------- filter choices
 
-    public List<ClassOption> classOptions(UUID orgId, UUID centerId) {
+    public List<ClassOption> classOptions(UUID orgId, CenterScope centers) {
         Map<UUID, ClassOption> classes = new LinkedHashMap<>();
-        jdbc.query(CLASS_OPTIONS, scope(orgId, centerId), rs -> {
+        jdbc.query(CLASS_OPTIONS, scope(orgId, centers), rs -> {
             UUID id = rs.getObject("class_id", UUID.class);
             String name = rs.getString("class_name");
             ClassOption option = classes.computeIfAbsent(id, k -> new ClassOption(k, name, new ArrayList<>()));
@@ -490,20 +495,20 @@ public class AdminReportQueries {
         return List.copyOf(classes.values());
     }
 
-    public List<String> tagOptions(UUID orgId, UUID centerId) {
-        return jdbc.queryForList(TAG_OPTIONS, scope(orgId, centerId), String.class);
+    public List<String> tagOptions(UUID orgId, CenterScope centers) {
+        return jdbc.queryForList(TAG_OPTIONS, scope(orgId, centers), String.class);
     }
 
-    public List<String> kitSizeOptions(UUID orgId, UUID centerId) {
-        return jdbc.queryForList(KIT_OPTIONS, scope(orgId, centerId), String.class);
+    public List<String> kitSizeOptions(UUID orgId, CenterScope centers) {
+        return jdbc.queryForList(KIT_OPTIONS, scope(orgId, centers), String.class);
     }
 
     public List<String> roleOptions(UUID orgId) {
-        return jdbc.queryForList(ROLE_OPTIONS, scope(orgId, null), String.class);
+        return jdbc.queryForList(ROLE_OPTIONS, scope(orgId, CenterScope.everyCenter()), String.class);
     }
 
-    public List<Named> staffOptions(UUID orgId, UUID centerId) {
-        return jdbc.query(STAFF_OPTIONS, scope(orgId, centerId),
+    public List<Named> staffOptions(UUID orgId, CenterScope centers) {
+        return jdbc.query(STAFF_OPTIONS, scope(orgId, centers),
                 (rs, n) -> new Named(rs.getObject("id", UUID.class), rs.getString("name")));
     }
 
@@ -516,13 +521,15 @@ public class AdminReportQueries {
         return new Rows(jdbc.query(select, p, mapper), total == null ? 0 : total);
     }
 
-    private static MapSqlParameterSource scope(UUID orgId, UUID centerId) {
-        return new MapSqlParameterSource().addValue("orgId", orgId, Types.OTHER).addValue("centerId", centerId, Types.OTHER);
+    private static MapSqlParameterSource scope(UUID orgId, CenterScope centers) {
+        return new MapSqlParameterSource().addValue("orgId", orgId, Types.OTHER)
+                .addValue("filterAll", centers.all(), Types.BOOLEAN)
+                .addValue("centerIds", centers.ids());
     }
 
     private static MapSqlParameterSource params(Query q) {
-        return scope(q.orgId(), q.centerId())
-                .addValue("ownCenterId", q.ownCenterId(), Types.OTHER)
+        return scope(q.orgId(), q.centers())
+                .addValue("ownCenterIds", q.own().ids())
                 .addValue("batchId", q.batchId(), Types.OTHER)
                 .addValue("from", q.from(), Types.DATE)
                 .addValue("to", q.to(), Types.DATE)

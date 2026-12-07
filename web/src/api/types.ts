@@ -2,7 +2,7 @@ export type AppModule =
   | 'DASHBOARD' | 'STUDENT' | 'CENTER' | 'ROLE' | 'STAFF' | 'REPORTS' | 'REQUEST' | 'EXPENSE'
   | 'MESSAGING' | 'POSTS' | 'ASSESSMENT' | 'COACHING_DRILLS' | 'SETTINGS' | 'ATTENDANCE' | 'ATTENDANCE_APPROVAL' | 'FEES';
 export type AccessLevel = 'NONE' | 'VIEW' | 'MANAGE';
-export type RoleType = 'HEAD_OFFICE' | 'CENTER' | 'STUDENT';
+export type RoleType = 'HEAD_OFFICE' | 'CLUSTER' | 'CENTER' | 'STUDENT';
 export type ActiveStatus = 'ACTIVE' | 'INACTIVE';
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 export type StudentStatus = 'ACTIVE' | 'SUBMITTED' | 'INACTIVE' | 'DEREGISTERED';
@@ -77,7 +77,10 @@ export interface Organization {
 export interface MyAccess {
   organization: Organization;
   permissions: Partial<Record<AppModule, AccessLevel>>;
+  /** The one class this user is fixed to (a class role, or a cluster role with a single class). */
   centerId?: string;
+  /** The only classes this user may see; absent for head office (every class). */
+  centerIds?: string[];
   affiliateCount: number;
   settings: AcademySettings;
 }
@@ -174,6 +177,8 @@ export interface Staff {
   roleName: string;
   roleType: RoleType;
   centerId?: string;
+  /** The classes of a cluster role. */
+  centerIds?: string[];
   status: 'ACTIVE' | 'DEREGISTERED';
   dateOfJoining?: string;
   qualifications?: string;

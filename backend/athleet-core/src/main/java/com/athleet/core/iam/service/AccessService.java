@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,6 +30,7 @@ import java.util.UUID;
  *   <li>Platform admins can manage everything.</li>
  *   <li>A membership in the organization grants its role's permissions.</li>
  *   <li>A HEAD_OFFICE membership in a primary organization also applies to its affiliated academies.</li>
+ *   <li>CENTER and CLUSTER memberships are limited to their classes (see {@link OrgAccess#centerIds()}).</li>
  *   <li>Anything else is reported as 404, so organization ids cannot be probed.</li>
  * </ul>
  */
@@ -88,8 +90,7 @@ public class AccessService {
         if (role.getRoleType() == RoleType.STUDENT || (role.getRoleType() == RoleType.CENTER && m.getCenterId() == null)) {
             throw notStaff();
         }
-        return new StaffContext(user.id(), organizationId, role.getRoleType(),
-                role.getRoleType() == RoleType.CENTER ? m.getCenterId() : null);
+        return new StaffContext(user.id(), organizationId, role.getRoleType(), centersOf(role, m));
     }
 
     private static BusinessRuleException notStaff() {
@@ -184,12 +185,23 @@ public class AccessService {
             return Optional.empty();
         }
         Role role = found.get();
-        UUID center = role.getRoleType() == RoleType.CENTER ? m.getCenterId() : null;
-        if (role.getRoleType() == RoleType.CENTER && center == null) {
+        if (role.getRoleType() == RoleType.CENTER && m.getCenterId() == null) {
             // A center role without a center sees nothing rather than everything.
             return Optional.empty();
         }
-        return Optional.of(new OrgAccess(orgId, userId, role.permissionView(), center));
+        return Optional.of(new OrgAccess(orgId, userId, role.permissionView(), centersOf(role, m)));
+    }
+
+    /**
+     * The centers a membership is limited to: null for head office (every center), the one center of a CENTER role,
+     * the assigned centers of a CLUSTER role (empty until head office assigns some: then it sees no center data).
+     */
+    private static Set<UUID> centersOf(Role role, Membership m) {
+        return switch (role.getRoleType()) {
+            case HEAD_OFFICE, STUDENT -> null;
+            case CENTER -> m.getCenterId() == null ? Set.of() : Set.of(m.getCenterId());
+            case CLUSTER -> m.getClusterCenterIds();
+        };
     }
 
     static Map<AppModule, AccessLevel> allManage() {

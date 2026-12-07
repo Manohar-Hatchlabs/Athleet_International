@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid2 as Grid, IconButton, MenuItem, Stack,
+  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormHelperText,
+  Grid2 as Grid, IconButton, InputLabel, ListItemText, MenuItem, OutlinedInput, Select, Stack,
   Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -15,6 +16,7 @@ import {
 } from '../components/common';
 import { countryCodes, useAssignableRoles, useCenterOptions } from '../components/options';
 import { roleTypeLabel } from './RolesPage';
+import { plural } from './ClassesPage';
 import { Loading } from '../App';
 import { BRAND } from '../theme';
 
@@ -26,9 +28,11 @@ const EMPTY = {
 };
 
 function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; onClose: () => void }) {
-  const { orgId, centerLabel, access } = useOrg();
+  const { orgId, centerLabel, access, allCenters } = useOrg();
   const qc = useQueryClient();
   const f = useForm({ ...EMPTY });
+  /** The classes of a cluster role. */
+  const [clusterIds, setClusterIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const roles = useAssignableRoles(orgId);
   const centers = useCenterOptions(orgId);
@@ -44,7 +48,11 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
         lastName: staff.lastName ?? '', dateOfJoining: staff.dateOfJoining ?? '', qualifications: staff.qualifications ?? '',
         profile: staff.profile ?? '',
       });
-    } else f.setValues({ ...EMPTY, roleType: access.centerId ? 'CENTER' : 'HEAD_OFFICE', centerId: access.centerId ?? '' });
+      setClusterIds(staff.centerIds ?? []);
+    } else {
+      f.setValues({ ...EMPTY, roleType: allCenters ? 'HEAD_OFFICE' : 'CENTER', centerId: access.centerId ?? '' });
+      setClusterIds([]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, staff]);
 
@@ -52,13 +60,18 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
   const save = useMutation({
     mutationFn: () => {
       const { roleType, ...rest } = f.values;
-      const body = clean({ ...rest, centerId: roleType === 'CENTER' ? rest.centerId : '' });
+      const body = {
+        ...clean({ ...rest, centerId: roleType === 'CENTER' ? rest.centerId : '' }),
+        centerIds: roleType === 'CLUSTER' ? clusterIds : undefined,
+      };
       return staff ? api.put(`/orgs/${orgId}/staff/${staff.membershipId}`, body) : api.post(`/orgs/${orgId}/staff`, body);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['staff', orgId] }); onClose(); },
     onError: (e) => { f.setErrors(fieldErrors(e)); setError(errorMessage(e)); },
   });
-  const valid = f.values.roleId && f.values.email.trim() && f.values.firstName.trim() && (f.values.roleType !== 'CENTER' || f.values.centerId);
+  const valid = f.values.roleId && f.values.email.trim() && f.values.firstName.trim()
+    && (f.values.roleType !== 'CENTER' || f.values.centerId)
+    && (f.values.roleType !== 'CLUSTER' || clusterIds.length > 0);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
@@ -69,9 +82,10 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
         <Typography variant="overline" color="text.secondary">Role</Typography>
         <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
           <Grid size={{ xs: 12, sm: 4 }}>
-            <TextField select label="Role Type" required value={f.values.roleType} disabled={!!access.centerId}
+            <TextField select label="Role Type" required value={f.values.roleType} disabled={!allCenters}
               onChange={(e) => f.setValues((s) => ({ ...s, roleType: e.target.value, roleId: '' }))}>
               <MenuItem value="HEAD_OFFICE">Head Office</MenuItem>
+              <MenuItem value="CLUSTER">Cluster</MenuItem>
               <MenuItem value="CENTER">{centerLabel}</MenuItem>
             </TextField>
           </Grid>
@@ -85,6 +99,28 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
               <TextField select label={centerLabel} required {...f.field('centerId')} disabled={!!access.centerId}>
                 {(centers.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
               </TextField>
+            </Grid>
+          )}
+          {f.values.roleType === 'CLUSTER' && (
+            <Grid size={12}>
+              <FormControl required>
+                <InputLabel id="staff-cluster-label">{plural(centerLabel)}</InputLabel>
+                <Select multiple labelId="staff-cluster-label" value={clusterIds} input={<OutlinedInput label={plural(centerLabel)} />}
+                  onChange={(e) => setClusterIds(typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value)}
+                  renderValue={(ids) => (
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                      {ids.map((id) => <Chip key={id} size="small" label={(centers.data ?? []).find((c) => c.id === id)?.name ?? '…'} />)}
+                    </Box>
+                  )}>
+                  {(centers.data ?? []).map((c) => (
+                    <MenuItem key={c.id} value={c.id}>
+                      <Checkbox size="small" checked={clusterIds.includes(c.id)} />
+                      <ListItemText primary={c.name} />
+                    </MenuItem>
+                  ))}
+                </Select>
+                <FormHelperText>Pick the {plural(centerLabel).toLowerCase()} this person looks after</FormHelperText>
+              </FormControl>
             </Grid>
           )}
         </Grid>

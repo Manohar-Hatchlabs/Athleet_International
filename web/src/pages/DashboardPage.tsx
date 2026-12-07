@@ -200,7 +200,7 @@ const SUBTITLE: Record<DashTab, string> = {
 };
 
 export function DashboardPage() {
-  const { orgId, access, can, centerLabel } = useOrg();
+  const { orgId, access, allCenters, can, centerLabel } = useOrg();
   const primary = isPrimaryView(access);
   const [chosen, setTab] = useState<DashTab>('HEADCOUNT');
   // Settings > Dashboard Configuration decides which widgets the academy shows; the role decides who may see them.
@@ -223,7 +223,7 @@ export function DashboardPage() {
       <>
         <PageHeader title="Dashboard" />
         <Panel>
-          <EmptyState text={can('SETTINGS', 'MANAGE') && !access.centerId
+          <EmptyState text={can('SETTINGS', 'MANAGE') && allCenters
             ? 'All dashboard widgets are switched off. Turn them on in Settings > Dashboard Configuration.'
             : 'There is nothing to show on the dashboard.'} />
         </Panel>

@@ -183,7 +183,7 @@ public class StudentImportService {
     private Lookups lookups(UUID orgId, OrgAccess a) {
         Map<String, Center> classes = new HashMap<>();
         for (Center c : centers.findByOrganizationIdInOrderByNameAsc(List.of(orgId))) {
-            if (c.getStatus() == ActiveStatus.ACTIVE && (a.centerId() == null || a.centerId().equals(c.getId()))) {
+            if (c.getStatus() == ActiveStatus.ACTIVE && a.inScope(c.getId())) {
                 classes.put(c.getName().toLowerCase(Locale.ROOT), c);
             }
         }

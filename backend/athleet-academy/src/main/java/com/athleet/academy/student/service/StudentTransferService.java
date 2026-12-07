@@ -81,8 +81,7 @@ public class StudentTransferService {
         if (allowed.isEmpty()) return List.of();
         List<Center> allCenters = centers.findByOrganizationIdInOrderByNameAsc(allowed.keySet()).stream()
                 .filter(c -> c.getStatus() == ActiveStatus.ACTIVE)
-                .filter(c -> allowed.get(c.getOrganizationId()).centerId() == null
-                        || allowed.get(c.getOrganizationId()).centerId().equals(c.getId()))
+                .filter(c -> allowed.get(c.getOrganizationId()).inScope(c.getId()))
                 .toList();
         Map<UUID, List<Batch>> batchesByCenter = allCenters.isEmpty() ? Map.of() : batches
                 .findByCenterIdInOrderByNameAsc(allCenters.stream().map(Center::getId).toList()).stream()

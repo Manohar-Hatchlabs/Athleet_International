@@ -49,6 +49,7 @@ public final class OrganizationDtos {
 
     /** What the signed-in user may do in an organization; drives the admin menu. */
     public record MyAccessResponse(OrganizationResponse organization, Map<AppModule, AccessLevel> permissions,
-                                   UUID centerId, int affiliateCount, SettingsView settings) {
+                                   UUID centerId, List<UUID> centerIds, int affiliateCount,
+                                   SettingsView settings) {
     }
 }

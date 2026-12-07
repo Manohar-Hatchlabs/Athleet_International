@@ -25,6 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -57,15 +59,14 @@ public class StaffService {
     @Transactional(readOnly = true)
     public PageResponse<StaffResponse> list(UUID orgId, String search, MembershipStatus status, UUID centerId, int page, int size) {
         OrgAccess a = access.require(orgId, AppModule.STAFF, AccessLevel.VIEW);
-        UUID scopeCenter = a.allCenters() ? centerId : a.centerId();
-        return staffQuery.search(orgId, search, status == null ? MembershipStatus.ACTIVE : status, scopeCenter, page, size);
+        return staffQuery.search(orgId, search, status == null ? MembershipStatus.ACTIVE : status, a.scope(centerId), page, size);
     }
 
     @Transactional(readOnly = true)
     public StaffResponse get(UUID orgId, UUID membershipId) {
         OrgAccess a = access.require(orgId, AppModule.STAFF, AccessLevel.VIEW);
         StaffResponse s = staffQuery.findOne(orgId, membershipId).orElseThrow(() -> new NotFoundException("Staff member not found."));
-        if (!a.allCenters() && !a.centerId().equals(s.centerId())) throw new NotFoundException("Staff member not found.");
+        if (!a.allCenters() && !a.inScope(s.centerId())) throw new NotFoundException("Staff member not found.");
         return s;
     }
 
@@ -88,7 +89,9 @@ public class StaffService {
         } else if (memberships.findByUserIdAndOrganizationId(user.getId(), orgId).isPresent()) {
             throw new ConflictException("This person is already a staff member here.");
         }
-        Membership m = memberships.save(new Membership(user.getId(), orgId, role.getId(), centerFor(role, req)));
+        Membership m = new Membership(user.getId(), orgId, role.getId(), centerFor(role, req, a));
+        m.setClusterCenterIds(clusterCentersFor(role, req));
+        m = memberships.save(m);
         audit.record(orgId, a.userId(), "STAFF", m.getId(), "CREATE", "user=" + user.getId() + " role=" + role.getId());
         if (newUser) {
             Organization org = organizations.findById(orgId).orElseThrow();
@@ -116,10 +119,12 @@ public class StaffService {
         user.setFirstName(req.firstName().trim());
         user.setLastName(blankToNull(req.lastName()));
         applyProfile(user, req);
-        String before = "role=" + m.getRoleId() + " center=" + m.getCenterId();
+        String before = "role=" + m.getRoleId() + " center=" + m.getCenterId() + " centers=" + m.getClusterCenterIds();
         m.setRoleId(role.getId());
-        m.setCenterId(centerFor(role, req));
-        audit.record(orgId, a.userId(), "STAFF", m.getId(), "UPDATE", before + " -> role=" + m.getRoleId() + " center=" + m.getCenterId());
+        m.setCenterId(centerFor(role, req, a));
+        m.setClusterCenterIds(clusterCentersFor(role, req));
+        audit.record(orgId, a.userId(), "STAFF", m.getId(), "UPDATE", before + " -> role=" + m.getRoleId()
+                + " center=" + m.getCenterId() + " centers=" + m.getClusterCenterIds());
         return staffQuery.findOne(orgId, m.getId()).orElseThrow();
     }
 
@@ -146,27 +151,43 @@ public class StaffService {
                 throw new BusinessRuleException("PERMISSION_ESCALATION", "You cannot assign a role with more access than your own.");
             }
         });
-        if (!a.allCenters() && role.getRoleType() == RoleType.HEAD_OFFICE) {
-            throw new BusinessRuleException("PERMISSION_ESCALATION", "Center staff cannot assign head office roles.");
+        if (!a.allCenters() && role.getRoleType() != RoleType.CENTER) {
+            throw new BusinessRuleException("PERMISSION_ESCALATION", "Only head office can assign head office or cluster roles.");
         }
         return role;
     }
 
-    private UUID centerFor(Role role, StaffRequest req) {
+    private UUID centerFor(Role role, StaffRequest req, OrgAccess a) {
         if (role.getRoleType() != RoleType.CENTER) return null;
         if (req.centerId() == null) {
             throw new BusinessRuleException("CENTER_REQUIRED", "Select the center for this role.");
         }
+        a.requireCenter(req.centerId());
         if (!centers.existsInOrganization(req.centerId(), role.getOrganizationId())) {
             throw new NotFoundException("Center not found.");
         }
         return req.centerId();
     }
 
+    /** The centers of a CLUSTER-type role: at least one, all in this organization. Only head office assigns these. */
+    private Set<UUID> clusterCentersFor(Role role, StaffRequest req) {
+        if (role.getRoleType() != RoleType.CLUSTER) return Set.of();
+        Set<UUID> ids = req.centerIds() == null ? Set.of() : new LinkedHashSet<>(req.centerIds());
+        if (ids.isEmpty()) {
+            throw new BusinessRuleException("CENTERS_REQUIRED", "Select at least one center for this role.");
+        }
+        for (UUID id : ids) {
+            if (!centers.existsInOrganization(id, role.getOrganizationId())) {
+                throw new NotFoundException("Center not found.");
+            }
+        }
+        return ids;
+    }
+
     private Membership loadScoped(UUID orgId, UUID membershipId, OrgAccess a) {
         Membership m = memberships.findByIdAndOrganizationId(membershipId, orgId)
                 .orElseThrow(() -> new NotFoundException("Staff member not found."));
-        if (!a.allCenters() && !a.centerId().equals(m.getCenterId())) {
+        if (!a.allCenters() && !a.inScope(m.getCenterId())) {
             throw new NotFoundException("Staff member not found.");
         }
         return m;

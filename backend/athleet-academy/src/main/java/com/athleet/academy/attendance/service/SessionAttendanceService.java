@@ -1,5 +1,6 @@
 package com.athleet.academy.attendance.service;
 
+import com.athleet.core.iam.service.CenterScope;
 import com.athleet.academy.attendance.domain.AttendanceConfig;
 import com.athleet.academy.attendance.domain.AttendanceMark;
 import com.athleet.academy.attendance.domain.AttendanceSession;
@@ -132,11 +133,7 @@ public class SessionAttendanceService {
     public PageResponse<SessionSummary> list(UUID orgId, UUID centerId, UUID batchId, Set<SessionStatus> statuses,
                                              LocalDate from, LocalDate to, int page, int size, String sort) {
         OrgAccess a = access.require(orgId, AppModule.ATTENDANCE, AccessLevel.VIEW);
-        UUID scopeCenter = centerId;
-        if (!a.allCenters()) {
-            if (centerId != null) a.requireCenter(centerId);
-            scopeCenter = a.centerId();
-        }
+        CenterScope scopeCenter = a.scope(centerId);
         LocalDate end = to == null ? clock.today().plusDays(7) : to;
         LocalDate start = from == null ? end.minusDays(37) : from;
         checkRange(start, end);
@@ -405,7 +402,7 @@ public class SessionAttendanceService {
             a.requireCenter(centerId);
         }
         return centers.findByOrganizationIdInOrderByNameAsc(List.of(orgId)).stream()
-                .filter(c -> a.centerId() == null || c.getId().equals(a.centerId()))
+                .filter(c -> a.inScope(c.getId()))
                 .filter(c -> centerId == null || c.getId().equals(centerId)).toList();
     }
 

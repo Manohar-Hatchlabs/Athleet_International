@@ -39,7 +39,8 @@ public class DefaultRoles {
         centerManager.put(DASHBOARD, VIEW);
         centerManager.put(CENTER, VIEW);
         centerManager.put(REPORTS, VIEW);
-        // A Center Manager's work across every class, plus seeing the staff list. Classes, staff and roles stay with Manager and above.
+        // A Center Manager's work across the classes assigned to each person (a CLUSTER role), plus seeing their staff.
+        // Classes, staff and roles stay with Manager and above.
         Map<AppModule, AccessLevel> clusterManager = new EnumMap<>(centerManager);
         clusterManager.put(STAFF, VIEW);
         Map<AppModule, AccessLevel> coach = perms(VIEW, DASHBOARD, STUDENT);
@@ -52,7 +53,7 @@ public class DefaultRoles {
                 owner,
                 role(orgId, "Admin", RoleType.HEAD_OFFICE, false, admin),
                 role(orgId, "Manager", RoleType.HEAD_OFFICE, false, manager),
-                role(orgId, "Cluster Manager", RoleType.HEAD_OFFICE, false, clusterManager),
+                role(orgId, "Cluster Manager", RoleType.CLUSTER, false, clusterManager),
                 role(orgId, "Center Manager", RoleType.CENTER, false, centerManager),
                 role(orgId, "Coach", RoleType.CENTER, false, coach),
                 role(orgId, "Student", RoleType.STUDENT, true, Map.of())));

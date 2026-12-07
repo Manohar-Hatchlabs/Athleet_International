@@ -64,8 +64,8 @@ function Meta({ icon, text }: { icon: ReactNode; text: string }) {
 function Block({ block: b, onHome, busy, onNorms }: {
   block: ReportBlock; onHome: (show: boolean) => void; busy: boolean; onNorms: () => void;
 }) {
-  const { orgId, access, can, fmtDate } = useOrg();
-  const editsNorms = can('ASSESSMENT', 'MANAGE') && !access.centerId;
+  const { orgId, allCenters, can, fmtDate } = useOrg();
+  const editsNorms = can('ASSESSMENT', 'MANAGE') && allCenters;
   const to = `/org/${orgId}/reports/assessments/${b.id}`;
   const dates = !b.assessedFrom ? '-'
     : b.assessedFrom === b.assessedTo ? fmtDate(b.assessedFrom) : `${fmtDate(b.assessedFrom)} to ${fmtDate(b.assessedTo)}`;

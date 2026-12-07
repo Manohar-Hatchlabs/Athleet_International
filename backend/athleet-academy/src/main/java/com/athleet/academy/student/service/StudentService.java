@@ -85,12 +85,7 @@ public class StudentService {
     public PageResponse<StudentSummary> list(UUID orgId, StudentStatus status, UUID centerId, UUID batchId,
                                              String search, int page, int size, String sort) {
         OrgAccess a = access.require(orgId, AppModule.STUDENT, AccessLevel.VIEW);
-        UUID scopeCenter = centerId;
-        if (!a.allCenters()) {
-            if (centerId != null) a.requireCenter(centerId);
-            scopeCenter = a.centerId();
-        }
-        Page<Student> result = students.search(orgId, status == null ? StudentStatus.ACTIVE : status, scopeCenter,
+        Page<Student> result = students.search(orgId, status == null ? StudentStatus.ACTIVE : status, a.scope(centerId),
                 batchId, Text.likePattern(search),
                 Pages.of(page, size, sort, SORTS, Sort.by("firstName").and(Sort.by("id"))));
         Names names = names(result.getContent());

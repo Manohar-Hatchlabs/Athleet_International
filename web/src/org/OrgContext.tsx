@@ -9,6 +9,8 @@ interface OrgState {
   orgId: string;
   access: MyAccess;
   can: (module: AppModule, level?: AccessLevel) => boolean;
+  /** Head office: reaches every class. False for class and cluster roles, which are limited to their own classes. */
+  allCenters: boolean;
   centerLabel: string;
   /** Dates and date-times in the academy's chosen format (Settings > Branding > Date format). Empty values become "-". */
   fmtDate: (value?: string | null) => string;
@@ -35,7 +37,7 @@ export function OrgProvider({ access, children }: { access: MyAccess; children: 
   const fmtDateTime = (v?: string | null) => formatDateTime(v, fmt) || '-';
   return (
     <OrgContext.Provider
-      value={{ orgId: access.organization.id, access, can, centerLabel: access.organization.centerLabel || 'Center', fmtDate, fmtDateTime }}
+      value={{ orgId: access.organization.id, access, can, allCenters: !access.centerIds, centerLabel: access.organization.centerLabel || 'Center', fmtDate, fmtDateTime }}
     >
       {children}
     </OrgContext.Provider>

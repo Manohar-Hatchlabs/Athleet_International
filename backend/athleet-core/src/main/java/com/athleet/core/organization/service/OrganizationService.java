@@ -108,7 +108,8 @@ public class OrganizationService {
         OrgAccess a = access.resolve(orgId);
         Organization org = organizations.findById(orgId).orElseThrow();
         int affiliates = org.isPrimary() ? organizations.findByParentIdOrderByNameAsc(orgId).size() : 0;
-        return new MyAccessResponse(response(org), a.permissions(), a.centerId(), affiliates, settings.current(orgId));
+        return new MyAccessResponse(response(org), a.permissions(), a.fixedCenter(),
+                a.centerIds() == null ? null : List.copyOf(a.centerIds()), affiliates, settings.current(orgId));
     }
 
     @Transactional(readOnly = true)
