@@ -42,8 +42,7 @@ import { FeeSettingsSection } from './FeeSettingsSection';
 const CURRENCIES = ['INR', 'AED', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP', 'USD'];
 
 type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE' | 'COMPETITION' | 'RATING'
-  | 'MOBILE_APPS' | 'SOCIAL' | 'TERMS' | 'DASHBOARD';
-type SectionKey = 'BRANDING' | 'UNIQUE_ID' | 'ATTENDANCE' | 'NOTIFICATIONS' | 'CATEGORIES' | 'CASCADE' | 'FEES';
+  | 'MOBILE_APPS' | 'SOCIAL' | 'TERMS' | 'DASHBOARD' | 'FEES';
 
 /** Only the sections the backend supports today; others are added as their APIs land. */
 const SECTIONS: { key: SectionKey; label: string; icon: ReactElement }[] = [
