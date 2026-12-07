@@ -47,7 +47,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D2. Manager gets Settings: View
 
-- **Date:** 2026-12-07 · **Status:** Decided
+- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Only Owner and Admin can open Settings. Should Manager get access?
 - **Recommended:** View only. **Decided:** View only.
 - **Why:** Managers need to see how the academy is configured (fees, attendance rules, notifications); changing it
@@ -57,7 +57,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D3. Coach gets Fees: View for their own class
 
-- **Date:** 2026-12-07 · **Status:** Decided
+- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Existing academies' Coach roles got Fees: View from the fee migration; new academies' Coach roles get
   no Fees access. Which should it be?
 - **Recommended:** No Fees access. **Decided:** View only, own class.
@@ -68,7 +68,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D4. Coach gets Reports: View and Messaging: Manage for their own class
 
-- **Date:** 2026-12-07 · **Status:** Decided
+- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Coaches have no Reports and no Messaging. Which should they get?
 - **Recommended:** Reports: View. **Decided:** Reports: View **and** Messaging: Manage.
 - **Why:** Coaches need their class's attendance and student reports, and to message their own students' parents.
@@ -81,7 +81,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D5. Center Manager gets Staff: View for their own class
 
-- **Date:** 2026-12-07 · **Status:** Decided
+- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Center Managers can't see the Staff list (they only have the staff picker inside Attendance). What
   should they have?
 - **Recommended:** Staff: View, own class. **Decided:** Staff: View, own class.
