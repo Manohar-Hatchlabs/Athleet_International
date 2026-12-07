@@ -41,10 +41,11 @@ public class DefaultRoles {
         centerManager.put(DASHBOARD, VIEW);
         centerManager.put(CENTER, VIEW);
         centerManager.put(REPORTS, VIEW);
-        // A Center Manager's work across the classes assigned to each person (a CLUSTER role), plus seeing their staff.
-        // Classes, staff and roles stay with Manager and above.
+        // Sees who works in the class; inviting and editing staff stays with head office.
+        centerManager.put(STAFF, VIEW);
+        // A Center Manager's work across the classes assigned to each person (a CLUSTER role).
+        // Classes, staff changes and roles stay with Manager and above.
         Map<AppModule, AccessLevel> clusterManager = new EnumMap<>(centerManager);
-        clusterManager.put(STAFF, VIEW);
         Map<AppModule, AccessLevel> coach = perms(VIEW, DASHBOARD, STUDENT);
         coach.put(ASSESSMENT, MANAGE);
         // Lesson plans for their own class; the drill library itself stays with head office.

@@ -15,7 +15,7 @@ Read first: [next_steps.md](next_steps.md) Section 3 (how to work in this repo),
 | Task | Who changes | What they get | Build | Owner | Target date |
 |---|---|---|---|---|---|
 | **D2** | Manager | Settings: View, all 13 sections read-only | **Done** | | |
-| **D5** | Center Manager | Staff: View for their class, list and read-only profile | Now, before D4 | | |
+| **D5** | Center Manager | Staff: View for their class, list and read-only profile | **Done** | | |
 | **D4** | Coach | Reports: View (not staff reports) and Messaging: Manage for their class | Now, after D5 | | |
 | **D3** | Coach | Fees: View, students' fee status only | **Later**, with Fees testing | | |
 
@@ -117,6 +117,13 @@ browser as Manager and Owner.
 
 ## 4. D5 — Center Manager gets Staff: View for their class
 
+**Done (2026-12-07).** The Staff page had no details view, so clicking a name now opens a read-only one. User Login
+Status also lists the class's Cluster Managers, to match the Staff list (agreed while building). Two effects of the
+shared rule: a Cluster Manager sees others who share a class, and head office filtering by a class sees its Cluster
+Managers. Checked on a throw-away database schema (pre-D5 academy, renamed role, role already on Manage, new academy),
+through the API as Owner, Center Manager, Cluster Manager and Coach (24 checks), and in the browser as Center Manager
+and Owner.
+
 **Agreed:**
 - "Their class" means staff whose class role is at that class, **plus** Cluster Managers whose assigned classes
   include it. Head-office staff are not listed.
@@ -124,26 +131,26 @@ browser as Manager and Owner.
   invite.
 
 ### Build
-- [ ] `DefaultRoles`: add `STAFF: VIEW` to `centerManager`. (`clusterManager` copies `centerManager` and already has
+- [x] `DefaultRoles`: add `STAFF: VIEW` to `centerManager`. (`clusterManager` copies `centerManager` and already has
   Staff: View, so it is unchanged.)
-- [ ] Migration: add / raise `STAFF` to `VIEW` for existing Center Manager roles (Section 2.1).
-- [ ] Backend: the staff search in
+- [x] Migration: add / raise `STAFF` to `VIEW` for existing Center Manager roles (Section 2.1).
+- [x] Backend: the staff search in
   [StaffQueryRepository.java](backend/athleet-core/src/main/java/com/athleet/core/iam/repository/StaffQueryRepository.java)
   limits a class role with `m.centerId in :centerIds`, which leaves out Cluster Managers. Extend it so a scoped caller
   also sees CLUSTER memberships whose classes (table `membership_center`) include one of the caller's classes, and
   never HEAD_OFFICE memberships. `StaffService.get` must apply the same rule (404 for anyone outside it).
-- [ ] Web: [StaffPage.tsx](web/src/pages/StaffPage.tsx) already hides add / edit / deregister without
+- [x] Web: [StaffPage.tsx](web/src/pages/StaffPage.tsx) already hides add / edit / deregister without
   `can('STAFF', 'MANAGE')`. Check the staff details view the same way, and that the class filter only offers the
   Center Manager's own class.
 
 ### Check (sign in as Center Manager of class A, then Owner)
-- [ ] Staff appears in the sidebar; the list shows class A's Center Manager(s), Coaches and other class roles, and any
+- [x] Staff appears in the sidebar; the list shows class A's Center Manager(s), Coaches and other class roles, and any
   Cluster Manager assigned to class A.
-- [ ] Not listed: staff of class B only, a Cluster Manager without class A, head-office staff (Owner, Admin, Manager).
-- [ ] A staff profile opens read-only; no add, edit, deactivate or invite controls anywhere.
-- [ ] Opening a class-B staff member by id (API or URL) returns not found.
-- [ ] Owner still sees and manages all staff.
-- [ ] Existing academy: Center Manager roles gained Staff: View.
+- [x] Not listed: staff of class B only, a Cluster Manager without class A, head-office staff (Owner, Admin, Manager).
+- [x] A staff profile opens read-only; no add, edit, deactivate or invite controls anywhere.
+- [x] Opening a class-B staff member by id (API or URL) returns not found.
+- [x] Owner still sees and manages all staff.
+- [x] Existing academy: Center Manager roles gained Staff: View.
 
 ---
 

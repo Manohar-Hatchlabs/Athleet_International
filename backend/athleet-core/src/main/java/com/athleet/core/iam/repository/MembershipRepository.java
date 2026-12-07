@@ -21,6 +21,11 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
 
     boolean existsByRoleId(UUID roleId);
 
+    /** Every academy this person belongs to or has left. */
+    List<Membership> findByUserId(UUID userId);
+
+    long countByRoleIdAndStatus(UUID roleId, MembershipStatus status);
+
     long countByOrganizationIdAndStatus(UUID organizationId, MembershipStatus status);
 
     /** Whether any staff member works at the center: assigned to it, or a cluster role that includes it. */

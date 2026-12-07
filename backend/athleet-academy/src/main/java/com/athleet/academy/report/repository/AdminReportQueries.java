@@ -298,7 +298,8 @@ public class AdminReportQueries {
                      u.email, u.country_code, u.mobile, r.name, u.last_login_at
               from membership mb join app_user u on u.id = mb.user_id join role r on r.id = mb.role_id
               where cast(:staff as boolean) and mb.organization_id = :orgId and mb.status = 'ACTIVE' and r.role_type <> 'STUDENT'
-                and (cast(:filterAll as boolean) or mb.center_id in (:centerIds))
+                and (cast(:filterAll as boolean) or mb.center_id in (:centerIds)
+                     or exists (select 1 from membership_center mc where mc.membership_id = mb.id and mc.center_id in (:centerIds)))
             )
             """;
 
