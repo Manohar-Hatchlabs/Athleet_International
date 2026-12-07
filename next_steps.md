@@ -9,7 +9,7 @@ then add Athleet-specific features. The parity checklist is [docs/acadware-featu
 
 ---
 
-## 1. Where things stand (as of 2026-11-25)
+## 1. Where things stand (as of 2026-12-07)
 
 Done on `main` (see Section 5 for what is not committed yet):
 
@@ -57,6 +57,16 @@ Phase 5 has started (3 Dec 2026):
 | Reports | Launcher (Student, Attendance and Performance cards); nine reports with search, filters, totals and CSV export, including Attendance Tracker with a column per date and User Login Status; reports without data behind them show "Coming soon" |
 | Remaining settings | Settings → Branding Preference (also colours and font, with preview and reset), Mobile Apps, Social Media Handles (fields on the student dialog and profile), Terms & Conditions (draft, publish, version history, acceptances) and Dashboard Configuration (Phase 5H) |
 | Sidebar | Collapsed to icons by default on desktop; hovering expands it over the page with the page blurred; a button beside the ATHLEET name pins it open. Phones keep the menu drawer |
+
+Phase 6 (Fees) is built but **not tested** (3 Dec 2026; testing waits for a payment provider, see Phase 6 in Section 4):
+
+| Area | What exists |
+|---|---|
+| Module | New `athleet-fees` backend module (migration `fees/V202612070002__fees_init.sql`), `FEES` permission in the Roles matrix with a backfill (`core/V202612070001__fee_permissions.sql`), Fees sidebar item and page |
+| Settings | Settings → Fee Settings: online payments switch, partial payments, tax (name, %, inclusive, GSTIN), invoice / receipt prefixes, revenue share % |
+| Billing | Fee plans (billing cycle, amount, sessions, tax), assigning a plan to a student (EMI installments, override amount, discount, session packs with "consume sessions"), invoices and sales orders, extend due date, exemption, write-off and revert, cancel |
+| Payments | Manual payments (partial allowed, idempotent), online order + verify, Razorpay webhook (`/api/v1/webhooks/razorpay`), receipts; cheque tracker (deposit, clear, bounce, cancel) |
+| Reports | Fee summary and CSV export |
 
 Not done yet: everything listed in Section 4, plus the items in Section 5.
 
@@ -393,10 +403,28 @@ design follow the current design system.
     width.
 
 ### Phase 6 — Fees (last)
-Do **not** add fee code, tables or endpoints before this phase. First enable "Enable Online Payments of Fees" on one
-academy in Acadware and capture the Fee Plans, Payment Tracker and Cheque Tracker screens (inventory, "Deferred: Fees").
-Then build fee plans, payments (online + manual), partial payments, receipts, tax settings, cheque tracker, write-off,
-extensions, exemptions, sales orders, EMI, revenue share, session-based billing and all fee reports.
+Scope: fee plans, payments (online + manual), partial payments, receipts, tax settings, cheque tracker, write-off,
+extensions, exemptions, sales orders, EMI, revenue share, session-based billing and all fee reports (inventory,
+"Deferred: Fees").
+
+- [x] **Built** (commit `c2ceafa`, merged 4 Dec 2026; see Section 1). Our own layouts. The fee migrations were renumbered
+  to `V202612070001` / `V202612070002` after they clashed with the lesson-plan migrations (commit `7907611`); a dev
+  database that ran the old numbers needs a reset or `flyway repair`.
+- [ ] **Payment provider integration**: no provider chosen yet. Only the `placeholder` gateway is usable; the Razorpay
+  gateway is written but untested.
+- [ ] **Testing**: deliberately deferred until the provider is integrated (API check, browser check, tester document
+  as for Phases 1 and 2).
+- [ ] **Fix before going live** (found in a code review, 7 Dec 2026):
+  - The webhook is public and the default provider is `placeholder` (also in `application.yml`), which accepts the
+    signature `placeholder-valid`, so anyone could mark an invoice paid. Reject webhooks unless the provider is real,
+    and refuse to start in production without the provider keys.
+  - The placeholder accepts any non-empty signature on "verify online payment".
+  - The webhook does not compare the captured amount with the payment record before completing it.
+  - The fee summary report loads every invoice in the range into memory and sums in Java; move the totals to SQL.
+    Fee plans and assignments lists are not paged.
+  - Coach roles: the backfill gives existing Coach roles Fees: View, but `DefaultRoles` gives new academies' Coach no
+    Fees access. Pick one.
+  - Capture Acadware's Fee Plans, Payment Tracker and Cheque Tracker screens (structure only) and compare.
 
 ### After parity
 - Athleet-specific extensions (see the Functionality Document linked in the README).
@@ -419,8 +447,7 @@ extensions, exemptions, sales orders, EMI, revenue share, session-based billing 
 - **No automated tests or CI yet.** Add them when the team decides to; until then, smoke-test the API and the UI by hand.
   The Phase 2 API end-to-end runner (106 steps) is a Python script kept outside the repo; turning it into repo tests
   (or a CI job against a throw-away database) is the quickest way to protect Phases 1 and 2 from regressions.
-- **Pre-commit state**: Phases 5E to 5H, the typed assessment area box and the new sidebar are uncommitted on `main`
-  (suggested: one commit per sub-phase).
+- **Fees untested**: Phase 6 is on `main` but waits for a payment provider; see the open items under Phase 6.
 - **Email/SMS are not wired**: messages are only logged (dev) or dropped. Needed before invites and resets work outside dev.
 - **Rate limiting is in-process**; move it to a shared store before running more than one backend instance.
 - **Deployment**: no production environment, hosting or backup plan defined yet.
