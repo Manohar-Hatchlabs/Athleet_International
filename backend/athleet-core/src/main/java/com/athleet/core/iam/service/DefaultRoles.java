@@ -34,6 +34,8 @@ public class DefaultRoles {
         Map<AppModule, AccessLevel> admin = AccessService.allManage();
         Map<AppModule, AccessLevel> manager = perms(MANAGE, DASHBOARD, STUDENT, CENTER, STAFF, REPORTS, REQUEST, EXPENSE,
                 MESSAGING, POSTS, ASSESSMENT, COACHING_DRILLS, ATTENDANCE, ATTENDANCE_APPROVAL, FEES);
+        // Sees how the academy is set up; changing it stays with Owner and Admin.
+        manager.put(SETTINGS, VIEW);
         Map<AppModule, AccessLevel> centerManager = perms(MANAGE, STUDENT, REQUEST, EXPENSE, MESSAGING, POSTS, ASSESSMENT,
                 COACHING_DRILLS, ATTENDANCE, ATTENDANCE_APPROVAL, FEES);
         centerManager.put(DASHBOARD, VIEW);

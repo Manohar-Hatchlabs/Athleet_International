@@ -18,6 +18,7 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
+import CurrencyRupeeOutlinedIcon from '@mui/icons-material/CurrencyRupeeOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import AssignmentTurnedInOutlinedIcon from '@mui/icons-material/AssignmentTurnedInOutlined';
@@ -72,7 +73,7 @@ function navItems(centerLabel: string): NavItem[] {
     { module: 'POSTS', label: 'Posts', path: 'posts', icon: <ArticleOutlinedIcon />, built: true },
     { module: 'ASSESSMENT', label: 'Assessment', path: 'assessment', icon: <AssignmentTurnedInOutlinedIcon />, built: true },
     { module: 'COACHING_DRILLS', label: 'Coaching Drills', path: 'coaching-drills', icon: <SportsOutlinedIcon />, built: true },
-    { module: 'FEES', label: 'Fees', path: 'fees', icon: <AccountBalanceWalletOutlinedIcon />, built: true },
+    { module: 'FEES', label: 'Fees', path: 'fees', icon: <CurrencyRupeeOutlinedIcon />, built: true },
   ];
 }
 

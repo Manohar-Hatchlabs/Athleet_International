@@ -14,7 +14,7 @@ Read first: [next_steps.md](next_steps.md) Section 3 (how to work in this repo),
 
 | Task | Who changes | What they get | Build | Owner | Target date |
 |---|---|---|---|---|---|
-| **D2** | Manager | Settings: View, all 13 sections read-only | Now | | |
+| **D2** | Manager | Settings: View, all 13 sections read-only | **Done** | | |
 | **D5** | Center Manager | Staff: View for their class, list and read-only profile | Now, before D4 | | |
 | **D4** | Coach | Reports: View (not staff reports) and Messaging: Manage for their class | Now, after D5 | | |
 | **D3** | Coach | Fees: View, students' fee status only | **Later**, with Fees testing | | |
@@ -80,31 +80,37 @@ nothing changed for head office. Test against a database that has run all migrat
 
 ## 3. D2 — Manager gets Settings: View
 
+**Done (2026-12-07).** Only Cascade Activities needed code beyond the role and migration: a Manager of the primary
+academy sees the lists in the Primary view, without checkboxes or the Cascade button (`CascadeService.options` accepts
+View; copying still needs Manage). Checked on a throw-away database schema with academies in their pre-D2 state, a
+renamed role, a role already on Manage and a new academy; through the API as Manager and Owner (33 checks); and in the
+browser as Manager and Owner.
+
 **Agreed:** Manager sees all 13 Settings sections, read-only. Changing settings stays with Owner and Admin.
 
 ### Build
-- [ ] `DefaultRoles`: add `SETTINGS: VIEW` to `manager`.
-- [ ] Migration: add / raise `SETTINGS` to `VIEW` for existing Manager roles (Section 2.1).
-- [ ] Backend: every Settings section's **read** endpoint must accept `SETTINGS: VIEW`. Some already do
+- [x] `DefaultRoles`: add `SETTINGS: VIEW` to `manager`.
+- [x] Migration: add / raise `SETTINGS` to `VIEW` for existing Manager roles (Section 2.1).
+- [x] Backend: every Settings section's **read** endpoint must accept `SETTINGS: VIEW`. Some already do
   (`AcademySettingsService.view`, `NotificationSettingService.list`, `FeeSettingsService.get`, `TermsService.overview`).
   Check the `get`/list methods of the rest and fix any that need more than View, for example:
   - `AttendanceConfigService.get`, `StudentConfigService.get` (Player Unique ID)
   - `ActivityCategoryService`, `CascadeService`, `CompetitionMasterService`, `RatingSetupService`
   - `OrganizationService` (branding, social handles, mobile apps, dashboard configuration)
   All **update** methods stay `SETTINGS: MANAGE`.
-- [ ] Web: [SettingsPage.tsx](web/src/pages/SettingsPage.tsx) computes `manage = can('SETTINGS', 'MANAGE')`. Check that
+- [x] Web: [SettingsPage.tsx](web/src/pages/SettingsPage.tsx) computes `manage = can('SETTINGS', 'MANAGE')`. Check that
   each of the 13 sections (components under `web/src/pages/settings/` and `web/src/pages/drills/CascadeSettings.tsx`)
   hides or disables every save, add, edit, delete, toggle and publish control when `manage` is false.
   The Settings gear in the top bar (`Shell.tsx`) already appears for anyone with Settings access.
 
 ### Check (sign in as Manager, then Owner)
-- [ ] Settings gear shows; all 13 sections open: Branding Preference, Player Unique ID, Attendance Configuration,
+- [x] Settings gear shows; all 13 sections open: Branding Preference, Player Unique ID, Attendance Configuration,
   Notifications, Fee Settings, Activity Categories, Cascade Activities, Competition / Rank Master, Student Rating
   Categories, Mobile Apps, Social Media Handles, Terms & Conditions, Dashboard Configuration.
-- [ ] Each section shows its current values and has no working save / add / edit / delete / toggle / publish control.
-- [ ] Changing a setting through the API as Manager returns 403.
-- [ ] Owner and Admin can still change every section.
-- [ ] Existing academy: Manager gained Settings: View; a Manager role an academy had renamed is unchanged; a role
+- [x] Each section shows its current values and has no working save / add / edit / delete / toggle / publish control.
+- [x] Changing a setting through the API as Manager returns 403.
+- [x] Owner and Admin can still change every section.
+- [x] Existing academy: Manager gained Settings: View; a Manager role an academy had renamed is unchanged; a role
   that already had Settings: Manage still has Manage.
 
 ---

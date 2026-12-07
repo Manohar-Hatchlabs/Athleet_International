@@ -655,6 +655,7 @@ export interface MessageTemplate {
   subject?: string;
   body: string;
   active: boolean;
+  canDelete: boolean;
 }
 
 export interface MessageCampaign {

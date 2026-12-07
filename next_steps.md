@@ -261,6 +261,8 @@ packages); one new Flyway migration per sub-phase; the layouts are our own becau
 - **Messaging** (§11.6): inbox and New Message wizard (Academy / Class / Batch / Student-Staff → template → channel).
   Requires a real `MessageSender` implementation (email first; SMS/WhatsApp/push later). Provider keys come from env vars.
 - **Notification settings** (§10): the 13 toggles with message text.
+- [x] **Tester document**: `docs/test-plans/phase-3-communication-smoke-test-cases.pdf` (19 pages: 65 detailed cases,
+  6 end-to-end flows, 14 optional API checks, rules map, sign-off sheet).
 
 ### Phase 4 — Requests and Expenses
 - **Expense** (§7): staff claims, tiles (pending/approved/rejected and amounts), filters.
