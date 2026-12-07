@@ -36,8 +36,9 @@ Attendance (Phase 1: backend smoke-tested through the API, screens built and che
 | Reports (API) | Live attendance (per academy or class), tracker grid (staff or students, max 31 days), one student's month |
 | File storage | Core `FileStorage` (local disk in dev, S3 later), validated and re-encoded uploads (EXIF stripped), short-lived signed download links. Whoever may create the record may upload its file (post picture: Posts manage; receipt: Expense manage; drill picture: head office with Coaching Drills manage), including head office of the primary academy inside an affiliate; a selfie needs the person's own staff membership there |
 
-Known gaps in the screens: a Center Manager cannot pick a person for "Add shift" because the staff list needs Staff access
-(an attendance-scoped staff list would fix it), and the selfie is a plain file input (the mobile apps do the real camera capture).
+Known gaps in the screens: the selfie is a plain file input (the mobile apps do the real camera capture). "Add shift" and
+the In/Out staff filter use an attendance-scoped staff list (`GET /attendance/staff/people`, Attendance: view), so a
+Center Manager can pick the staff of their own class without Staff access.
 
 Notes on what "done" means here:
 - **Batches** moves a student between classes and batches *inside one academy*. **Transfer Student** moves them to another

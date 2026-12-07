@@ -10,6 +10,7 @@ import com.athleet.academy.attendance.dto.AttendanceDtos.PunchInRequest;
 import com.athleet.academy.attendance.dto.AttendanceDtos.PunchOutRequest;
 import com.athleet.academy.attendance.dto.AttendanceDtos.ShiftDetail;
 import com.athleet.academy.attendance.dto.AttendanceDtos.ShiftResponse;
+import com.athleet.academy.attendance.dto.AttendanceDtos.StaffPick;
 import com.athleet.academy.attendance.repository.StaffAttendanceRepository;
 import com.athleet.academy.center.domain.Batch;
 import com.athleet.academy.center.domain.Center;
@@ -191,6 +192,25 @@ public class StaffAttendanceService {
                 Pages.of(page, size, sort, SORTS, Sort.by(Sort.Direction.DESC, "inAt").and(Sort.by("id"))));
         Names names = names(orgId, result.getContent());
         return PageResponse.of(result, s -> names.shift(s, cfg));
+    }
+
+    /**
+     * Active staff in the caller's scope, for "Add shift" and the In/Out filter. Needs only Attendance view, so a
+     * Center Manager without Staff access can pick people; a class-scoped role sees only staff assigned to its class.
+     */
+    @Transactional(readOnly = true)
+    public List<StaffPick> staffPicks(UUID orgId) {
+        OrgAccess a = access.require(orgId, AppModule.ATTENDANCE, AccessLevel.VIEW);
+        List<UUID> ids = a.allCenters()
+                ? memberships.staffUserIds(orgId, MembershipStatus.ACTIVE)
+                : memberships.staffUserIdsAssignedToCenter(orgId, a.centerId(), MembershipStatus.ACTIVE);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return users.findByIdIn(ids).stream()
+                .map(u -> new StaffPick(u.getId(), u.fullName()))
+                .sorted(java.util.Comparator.comparing(StaffPick::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     /** One shift with short-lived selfie links. Staff may open their own shifts; supervisors those in their scope. */

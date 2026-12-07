@@ -48,7 +48,7 @@ function ShiftEditDialog({ open, shift, onClose }: { open: boolean; shift?: Shif
           {!shift && (
             <TextField select label="Staff" value={userId} onChange={(e) => setUserId(e.target.value)}
               error={staff.isError} helperText={staff.isError ? errorMessage(staff.error) : undefined}>
-              {(staff.data ?? []).map((s) => <MenuItem key={s.userId} value={s.userId}>{s.firstName} {s.lastName ?? ''}</MenuItem>)}
+              {(staff.data ?? []).map((s) => <MenuItem key={s.userId} value={s.userId}>{s.name}</MenuItem>)}
             </TextField>
           )}
           <TextField type="datetime-local" label="In" value={inAt} onChange={(e) => setInAt(e.target.value)} InputLabelProps={{ shrink: true }} />
@@ -123,7 +123,7 @@ export function StaffInOut() {
   const size = 10;
   const [openId, setOpenId] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ open: boolean; shift?: Shift }>({ open: false });
-  const staff = useStaffOptions(orgId, can('STAFF'));
+  const staff = useStaffOptions(orgId, true);
   const list = useQuery({
     queryKey: ['att-staff', orgId, from, to, centerId, userId, page, size],
     queryFn: () => api.get<Page<Shift>>(`/orgs/${orgId}/attendance/staff`, { from, to, centerId, userId, page, size }),
@@ -142,12 +142,10 @@ export function StaffInOut() {
             <TextField type="date" label="From" value={from} onChange={(e) => reset(setFrom)(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 160 }} />
             <TextField type="date" label="To" value={to} onChange={(e) => reset(setTo)(e.target.value)} InputLabelProps={{ shrink: true }} sx={{ width: 160 }} />
             {!access.centerId && <CenterSelect orgId={orgId} label={centerLabel} value={centerId} onChange={reset(setCenterId)} width={180} />}
-            {can('STAFF') && (
-              <TextField select label="Staff" value={userId} onChange={(e) => reset(setUserId)(e.target.value)} sx={{ width: 200 }}>
-                <MenuItem value="">All</MenuItem>
-                {(staff.data ?? []).map((s) => <MenuItem key={s.userId} value={s.userId}>{s.firstName} {s.lastName ?? ''}</MenuItem>)}
-              </TextField>
-            )}
+            <TextField select label="Staff" value={userId} onChange={(e) => reset(setUserId)(e.target.value)} sx={{ width: 200 }}>
+              <MenuItem value="">All</MenuItem>
+              {(staff.data ?? []).map((s) => <MenuItem key={s.userId} value={s.userId}>{s.name}</MenuItem>)}
+            </TextField>
           </Stack>
         }
         onAdd={approver ? () => setEdit({ open: true }) : undefined}

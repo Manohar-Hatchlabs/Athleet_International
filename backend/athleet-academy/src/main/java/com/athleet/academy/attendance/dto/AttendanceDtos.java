@@ -113,6 +113,10 @@ public final class AttendanceDtos {
             @NotBlank @Size(min = 3, max = 300) String reason) {
     }
 
+    /** A staff member who can be picked for "Add shift" or the In/Out filter. */
+    public record StaffPick(UUID userId, String name) {
+    }
+
     public record ShiftResponse(UUID id, Long version, UUID userId, String staffName, UUID centerId, String centerName,
                                 UUID batchId, String batchName, LocalDate workDate, Instant inAt, Instant outAt,
                                 PunchSource source, Integer inDistanceM, Boolean inOutsideGeofence, Integer outDistanceM,

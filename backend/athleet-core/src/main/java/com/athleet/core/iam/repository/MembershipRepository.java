@@ -42,4 +42,18 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
               and m.centerId = :centerId
             """)
     List<UUID> userIdsAssignedToCenter(UUID orgId, UUID centerId, MembershipStatus status, java.util.Collection<UUID> userIds);
+
+    /** Users with a staff (non-student) membership in the organization. */
+    @Query("""
+            select m.userId from Membership m, Role r where r.id = m.roleId and m.organizationId = :orgId
+              and m.status = :status and r.roleType <> com.athleet.core.iam.domain.RoleType.STUDENT
+            """)
+    List<UUID> staffUserIds(UUID orgId, MembershipStatus status);
+
+    /** Users with a staff (non-student) membership assigned to this center (head-office staff excluded). */
+    @Query("""
+            select m.userId from Membership m, Role r where r.id = m.roleId and m.organizationId = :orgId
+              and m.status = :status and m.centerId = :centerId and r.roleType <> com.athleet.core.iam.domain.RoleType.STUDENT
+            """)
+    List<UUID> staffUserIdsAssignedToCenter(UUID orgId, UUID centerId, MembershipStatus status);
 }
