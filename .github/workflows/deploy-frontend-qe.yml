@@ -3,7 +3,7 @@ name: Deploy Athleet Frontend to AWS S3 / CloudFront (QE)
 on:
   push:
     branches:
-      - qe
+      - main
     paths:
       - "web/**"
       - ".github/workflows/deploy-frontend-qe.yml"
