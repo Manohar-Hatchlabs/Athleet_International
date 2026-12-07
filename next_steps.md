@@ -424,7 +424,7 @@ extensions, exemptions, sales orders, EMI, revenue share, session-based billing 
   - The fee summary report loads every invoice in the range into memory and sums in Java; move the totals to SQL.
     Fee plans and assignments lists are not paged.
   - Coach roles: the backfill gives existing Coach roles Fees: View, but `DefaultRoles` gives new academies' Coach no
-    Fees access. Pick one.
+    Fees access. Decided: Coach gets Fees: View for their own class (see [decisions.md](decisions.md), D3).
   - Capture Acadware's Fee Plans, Payment Tracker and Cheque Tracker screens (structure only) and compare.
 
 ### After parity
