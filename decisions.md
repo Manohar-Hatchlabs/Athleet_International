@@ -81,7 +81,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D5. Center Manager gets Staff: View for their own class
 
-- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
+- **Date:** 2026-12-07 · **Status:** Done (2026-12-07) · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Center Managers can't see the Staff list (they only have the staff picker inside Attendance). What
   should they have?
 - **Recommended:** Staff: View, own class. **Decided:** Staff: View, own class.

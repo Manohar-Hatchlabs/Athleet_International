@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormHelperText,
-  Grid2 as Grid, IconButton, InputLabel, ListItemText, MenuItem, OutlinedInput, Select, Stack,
+  Grid2 as Grid, IconButton, InputLabel, Link, ListItemText, MenuItem, OutlinedInput, Select, Stack,
   Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -11,8 +11,8 @@ import { api, errorMessage, fieldErrors } from '../api/client';
 import type { Page, Staff } from '../api/types';
 import { useOrg } from '../org/OrgContext';
 import {
-  ConfirmDialog, EmptyState, FilterPopover, PageHeader, Segmented, SquarePagination, StatusPill, TableCard, clean,
-  useDebounced, useForm,
+  ConfirmDialog, EmptyState, FilterPopover, KeyValueList, PageHeader, Segmented, SquarePagination, StatusPill,
+  TableCard, clean, useDebounced, useForm,
 } from '../components/common';
 import { countryCodes, useAssignableRoles, useCenterOptions } from '../components/options';
 import { roleTypeLabel } from './RolesPage';
@@ -149,8 +149,36 @@ function StaffDialog({ open, staff, onClose }: { open: boolean; staff?: Staff; o
   );
 }
 
+/** Read-only profile, for anyone who may view Staff. */
+function StaffDetailsDialog({ staff, onClose }: { staff: Staff; onClose: () => void }) {
+  const { orgId, centerLabel, fmtDate } = useOrg();
+  const centers = useCenterOptions(orgId);
+  // Class-limited viewers get only their own classes back, so a cluster member's other classes are not named.
+  const ids = staff.centerId ? [staff.centerId] : staff.centerIds ?? [];
+  const names = (centers.data ?? []).filter((c) => ids.includes(c.id)).map((c) => c.name).join(', ');
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>{staff.firstName} {staff.lastName ?? ''}</DialogTitle>
+      <DialogContent>
+        <KeyValueList rows={[
+          { label: 'Role', value: `${staff.roleName} (${roleTypeLabel(staff.roleType, centerLabel)})` },
+          ...(staff.roleType === 'HEAD_OFFICE' ? []
+            : [{ label: staff.roleType === 'CLUSTER' ? plural(centerLabel) : centerLabel, value: names }]),
+          { label: 'Status', value: staff.status === 'ACTIVE' ? (staff.passwordSet ? 'Active' : 'Invite pending') : 'Deregistered' },
+          { label: 'Email Address', value: staff.email },
+          { label: 'Mobile', value: staff.mobile && `${staff.countryCode ?? ''} ${staff.mobile}` },
+          { label: 'Date Of Joining', value: staff.dateOfJoining && fmtDate(staff.dateOfJoining) },
+          { label: 'Qualifications', value: staff.qualifications },
+          { label: 'Profile', value: staff.profile },
+        ]} />
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>
+  );
+}
+
 export function StaffPage() {
-  const { orgId, can, centerLabel, access } = useOrg();
+  const { orgId, can, centerLabel, access, allCenters } = useOrg();
   const qc = useQueryClient();
   const manage = can('STAFF', 'MANAGE');
   const [status, setStatus] = useState<'ACTIVE' | 'DEREGISTERED'>('ACTIVE');
@@ -162,6 +190,7 @@ export function StaffPage() {
   const [filterEl, setFilterEl] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; staff?: Staff }>({ open: false });
   const [dereg, setDereg] = useState<Staff | null>(null);
+  const [viewing, setViewing] = useState<Staff | null>(null);
   const [error, setError] = useState<string | null>(null);
   const centers = useCenterOptions(orgId);
   const list = useQuery({
@@ -175,6 +204,8 @@ export function StaffPage() {
     onError: (e) => { setError(errorMessage(e)); setDereg(null); },
   });
   const actions = manage && status === 'ACTIVE';
+  // A class-limited role may change class staff only; cluster staff covering the class are listed but not editable.
+  const canChange = (s: Staff) => allCenters || s.roleType === 'CENTER';
 
   return (
     <>
@@ -206,7 +237,10 @@ export function StaffPage() {
                 <TableRow key={s.membershipId} hover>
                   <TableCell sx={{ pl: 4 }}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
-                      <span>{s.firstName} {s.lastName ?? ''}</span>
+                      <Link component="button" type="button" underline="hover" onClick={() => setViewing(s)}
+                        sx={{ font: 'inherit', textAlign: 'left' }}>
+                        {s.firstName} {s.lastName ?? ''}
+                      </Link>
                       {!s.passwordSet && s.status === 'ACTIVE' && <StatusPill label="Invite pending" tone="orange" />}
                     </Stack>
                   </TableCell>
@@ -218,16 +252,20 @@ export function StaffPage() {
                   </TableCell>
                   {actions && (
                     <TableCell align="center">
-                      <Tooltip title="Edit">
-                        <IconButton size="small" aria-label={`Edit ${s.firstName}`} onClick={() => setDialog({ open: true, staff: s })} sx={{ color: BRAND.primary }}>
-                          <EditOutlinedIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Deregister">
-                        <IconButton size="small" aria-label={`Deregister ${s.firstName}`} onClick={() => setDereg(s)} sx={{ color: BRAND.red, ml: 1 }}>
-                          <PersonRemoveOutlinedIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      {canChange(s) && (
+                        <>
+                          <Tooltip title="Edit">
+                            <IconButton size="small" aria-label={`Edit ${s.firstName}`} onClick={() => setDialog({ open: true, staff: s })} sx={{ color: BRAND.primary }}>
+                              <EditOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Deregister">
+                            <IconButton size="small" aria-label={`Deregister ${s.firstName}`} onClick={() => setDereg(s)} sx={{ color: BRAND.red, ml: 1 }}>
+                              <PersonRemoveOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      )}
                     </TableCell>
                   )}
                 </TableRow>
@@ -246,6 +284,7 @@ export function StaffPage() {
         </TextField>
       </FilterPopover>
 
+      {viewing && <StaffDetailsDialog staff={viewing} onClose={() => setViewing(null)} />}
       <StaffDialog open={dialog.open} staff={dialog.staff} onClose={() => setDialog({ open: false })} />
       <ConfirmDialog open={!!dereg} title="Deregister staff" danger confirmLabel="Deregister"
         text={`${dereg?.firstName} will lose access to this academy and be signed out.`}

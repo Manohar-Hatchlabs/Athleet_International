@@ -37,10 +37,16 @@ public class StaffQueryRepository {
         this.em = em;
     }
 
-    /** Staff whose own center is in scope (every staff member when the scope is every center). */
+    /**
+     * Staff whose own center is in scope, plus cluster staff assigned to one of those centers; head-office staff have
+     * neither. Every staff member when the scope is every center.
+     */
     public PageResponse<StaffResponse> search(UUID orgId, String search, MembershipStatus status, CenterScope scope, int page, int size) {
         StringBuilder where = new StringBuilder(" and m.status = :status");
-        if (!scope.all()) where.append(" and m.centerId in :centerIds");
+        if (!scope.all()) {
+            where.append(" and (m.centerId in :centerIds or exists (select 1 from Membership cm join cm.clusterCenterIds c"
+                    + " where cm.id = m.id and c in :centerIds))");
+        }
         String like = null;
         if (search != null && !search.isBlank()) {
             like = "%" + search.trim().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
