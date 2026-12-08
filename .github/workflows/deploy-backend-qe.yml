@@ -48,3 +48,11 @@ jobs:
             ./backend
 
           docker push "$ECR_REGISTRY/$ECR_REPOSITORY" --all-tags
+
+      - name: Deploy to ECS Fargate
+        run: |
+          aws ecs update-service \
+            --cluster ${{ vars.ECS_CLUSTER }} \
+            --service ${{ vars.ECS_SERVICE }} \
+            --task-definition qe-athleet-backend-task \
+            --force-new-deployment     
