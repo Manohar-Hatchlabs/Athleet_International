@@ -68,7 +68,7 @@ defaults also need a migration so academies that already exist get the same perm
 
 ## D4. Coach gets Reports: View and Messaging: Manage for their own class
 
-- **Date:** 2026-12-07 · **Status:** Decided · Details and tasks: [next_steps_2.md](next_steps_2.md)
+- **Date:** 2026-12-07 · **Status:** Done (2026-12-07) · Details and tasks: [next_steps_2.md](next_steps_2.md)
 - **Question:** Coaches have no Reports and no Messaging. Which should they get?
 - **Recommended:** Reports: View. **Decided:** Reports: View **and** Messaging: Manage.
 - **Why:** Coaches need their class's attendance and student reports, and to message their own students' parents.

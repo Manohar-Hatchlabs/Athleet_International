@@ -100,13 +100,13 @@ public class AdminReportService {
         OrgAccess a = requireReports(orgId);
         boolean seesStudents = a.can(AppModule.STUDENT, AccessLevel.VIEW);
         boolean seesStaff = a.can(AppModule.STAFF, AccessLevel.VIEW);
-        boolean seesAttendance = a.can(AppModule.ATTENDANCE, AccessLevel.VIEW);
+        boolean seesInOut = ReportType.IN_OUT.allows(m -> a.can(m, AccessLevel.VIEW));
         CenterScope center = a.scope();
         return new ReportOptions(queries.classOptions(orgId, center),
                 seesStudents ? queries.tagOptions(orgId, center) : List.of(),
                 seesStudents ? queries.kitSizeOptions(orgId, center) : List.of(),
                 seesStaff ? queries.roleOptions(orgId) : List.of(),
-                seesAttendance ? queries.staffOptions(orgId, center) : List.of());
+                seesInOut ? queries.staffOptions(orgId, center) : List.of());
     }
 
     // ---------------------------------------------------------------- table reports
@@ -156,11 +156,13 @@ public class AdminReportService {
         return access.require(orgId, AppModule.REPORTS, AccessLevel.VIEW);
     }
 
-    /** Checks REPORTS and the report's own module, and limits the filter to what the caller may see. */
+    /** Checks REPORTS and the report's own modules, and limits the filter to what the caller may see. */
     private Query prepare(UUID orgId, ReportType type, ReportFilter f) {
         OrgAccess a = requireReports(orgId);
-        if (type.modules().stream().noneMatch(m -> a.can(m, AccessLevel.VIEW))) {
-            access.require(orgId, type.modules().get(0), AccessLevel.VIEW);
+        if (!type.allows(m -> a.can(m, AccessLevel.VIEW))) {
+            // Refuse on a module that is actually missing.
+            type.modules().stream().filter(m -> !a.can(m, AccessLevel.VIEW)).findFirst()
+                    .ifPresent(m -> access.require(orgId, m, AccessLevel.VIEW));
         }
         if (f.from() != null && f.to() != null && f.to().isBefore(f.from())) {
             throw new BusinessRuleException("INVALID_RANGE", "The end date is before the start date.");

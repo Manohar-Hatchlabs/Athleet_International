@@ -187,9 +187,11 @@ public class AdminReportQueries {
 
     // ---------------------------------------------------------------- communication history
 
+    /** Without Staff: View (a Coach), only the messages the viewer sent. */
     private static final String COMMUNICATION_FROM = """
              from message_campaign m
              where m.organization_id = :orgId
+             and (cast(:staff as boolean) or m.sender_user_id = :viewerId)
              and (cast(:allCenters as boolean) or m.sender_user_id = :viewerId
                   or (m.recipient_scope = 'CENTER' and m.target_id in (:ownCenterIds))
                   or (m.recipient_scope = 'BATCH' and m.target_id in (

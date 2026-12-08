@@ -21,7 +21,8 @@ function GroupCard({ group }: { group: ReportGroup }) {
   const { orgId, can } = useOrg();
   const { tone, mark, edge, icon } = LOOKS[group.key];
   const tint = TINT[tone];
-  const shown = group.reports.filter((r) => !r.modules || r.modules.some((m) => can(m)));
+  const shown = group.reports.filter((r) =>
+    !r.modules || (r.needsAll ? r.modules.every((m) => can(m)) : r.modules.some((m) => can(m))));
   return (
     <Panel sx={{ border: `1px solid ${edge}` }}>
       <Box sx={{ position: 'relative', overflow: 'hidden', bgcolor: tint.fill, p: 2.5 }}>

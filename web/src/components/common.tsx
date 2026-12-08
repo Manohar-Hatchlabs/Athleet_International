@@ -228,12 +228,13 @@ export function StatusPill({ label, tone }: { label: string; tone: Tone }) {
 }
 
 /** Tinted, square-cornered tag, e.g. "Head Office" (blue) or "Student" (green). */
-export function TypeChip({ label, tone }: { label: string; tone: 'blue' | 'green' | 'orange' | 'grey' }) {
+export function TypeChip({ label, tone, small }: { label: string; tone: 'blue' | 'green' | 'orange' | 'grey'; small?: boolean }) {
   const c = TONES[tone];
   return (
     <Box component="span" sx={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 100, px: 1.5, height: 36,
-      borderRadius: '4px', border: `1px solid ${c}`, bgcolor: alpha(c, 0.14), color: c, fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: small ? 0 : 100, px: small ? 1 : 1.5,
+      height: small ? 24 : 36, borderRadius: '4px', border: `1px solid ${c}`, bgcolor: alpha(c, 0.14), color: c,
+      fontSize: small ? 12 : 14, fontWeight: 500, whiteSpace: 'nowrap',
     }}>
       {label}
     </Box>

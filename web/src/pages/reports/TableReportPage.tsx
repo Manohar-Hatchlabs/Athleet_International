@@ -159,8 +159,9 @@ function Summary({ slug, summary }: { slug: string; summary: ReportTable['summar
 }
 
 function Report({ report }: { report: ReportInfo }) {
-  const { orgId, centerLabel } = useOrg();
+  const { orgId, centerLabel, can } = useOrg();
   const info = report.table!;
+  const subtitle = (!can('STAFF') && info.subtitleWithoutStaff) || info.subtitle;
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState<Values>({});
   const [draft, setDraft] = useState<Values>({});
@@ -181,7 +182,7 @@ function Report({ report }: { report: ReportInfo }) {
   const centred = (kind: ReportColumnKind) => (kind === 'NUMBER' || kind === 'BADGE' ? 'center' : 'left');
   return (
     <>
-      <ReportHeader title={info.title} subtitle={info.subtitle} onExport={data?.total ? csv.run : undefined} exporting={csv.busy} />
+      <ReportHeader title={info.title} subtitle={subtitle} onExport={data?.total ? csv.run : undefined} exporting={csv.busy} />
       {csv.alert}
       {data && <Summary slug={report.slug} summary={data.summary} />}
       <TableCard

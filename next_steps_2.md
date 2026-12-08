@@ -16,7 +16,7 @@ Read first: [next_steps.md](next_steps.md) Section 3 (how to work in this repo),
 |---|---|---|---|---|---|
 | **D2** | Manager | Settings: View, all 13 sections read-only | **Done** | | |
 | **D5** | Center Manager | Staff: View for their class, list and read-only profile | **Done** | | |
-| **D4** | Coach | Reports: View (not staff reports) and Messaging: Manage for their class | Now, after D5 | | |
+| **D4** | Coach | Reports: View (not staff reports) and Messaging: Manage for their class | **Done** | | |
 | **D3** | Coach | Fees: View, students' fee status only | **Later**, with Fees testing | | |
 
 **Order:** D2 any time. D5 before D4: D4 uses Staff: View to tell a Center Manager from a Coach (Section 5).
@@ -156,6 +156,12 @@ and Owner.
 
 ## 5. D4 — Coach gets Reports: View and Messaging: Manage for their class
 
+**Done (2026-12-07).** Messaging needed no code beyond the role and migration. Checked on a throw-away database schema
+(pre-D4 academy, renamed role, role with lower values, new academy), through the API as Owner, Cluster Manager, Center
+Manager and Coaches, and in the browser as Coach and Center Manager. Existing behaviour, left as it was: a message to
+individual students or staff shows in Communication History only to its sender and to head office, not to the class's
+Center Manager.
+
 Build after D5: the report rules below use Staff: View, which Center Managers only have once D5 is in.
 
 **Agreed:**
@@ -171,9 +177,9 @@ Build after D5: the report rules below use Staff: View, which Center Managers on
   - **Batch Allocation:** Coaches **do** see it for their class: it now needs Student: View instead of Classes.
 
 ### Build
-- [ ] `DefaultRoles`: add `REPORTS: VIEW` and `MESSAGING: MANAGE` to `coach`.
-- [ ] Migration: add / raise both for existing Coach roles (Section 2.1; Coach is a `CENTER` role named `coach`).
-- [ ] Report rules, backend:
+- [x] `DefaultRoles`: add `REPORTS: VIEW` and `MESSAGING: MANAGE` to `coach`.
+- [x] Migration: add / raise both for existing Coach roles (Section 2.1; Coach is a `CENTER` role named `coach`).
+- [x] Report rules, backend:
   - [ReportType.java](backend/athleet-academy/src/main/java/com/athleet/academy/report/domain/ReportType.java):
     a report's modules today mean "any of" (`AdminReportService.prepare`). In/Out needs "all of" Attendance and
     Staff: add that without changing User Login Status, which stays "any of" Student, Staff.
@@ -184,29 +190,29 @@ Build after D5: the report rules below use Staff: View, which Center Managers on
     [AdminReportQueries.java](backend/athleet-academy/src/main/java/com/athleet/academy/report/repository/AdminReportQueries.java)
     (`COMMUNICATION_FROM`): a caller **without Staff: View** sees only rows where `m.sender_user_id = :viewerId`;
     callers with it keep today's rule. Pass the flag through `AdminReportQueries.Query` as `seesStaff` already is.
-- [ ] Report rules, web: [catalog.ts](web/src/pages/reports/catalog.ts) decides which report tiles show
+- [x] Report rules, web: [catalog.ts](web/src/pages/reports/catalog.ts) decides which report tiles show
   (`modules`, "any of"). Match the backend: In/Out needs both Attendance and Staff; Batch Allocation needs Student.
-- [ ] Messaging: check the New Message wizard ([MessagingPage.tsx](web/src/pages/MessagingPage.tsx)) as a Coach: the
+- [x] Messaging: check the New Message wizard ([MessagingPage.tsx](web/src/pages/MessagingPage.tsx)) as a Coach: the
   class / batch / people pickers list only their class, and the Academy option is hidden. The pickers' own endpoints
   must not need Staff or Classes access the Coach lacks (compare `GET /attendance/staff/people`, added so Center
   Managers can pick staff without Staff access).
-- [ ] Messaging list: a Coach sees messages for their class and their own, like a Center Manager
+- [x] Messaging list: a Coach sees messages for their class and their own, like a Center Manager
   (`MessageCampaignRepository.findVisibleToCenters`).
 
 ### Check (sign in as Coach of class A, then Center Manager of class A, then Owner)
 Coach:
-- [ ] Reports shows: Deregistered Student, User Login Status (students only), Kit Size, Communication History,
+- [x] Reports shows: Deregistered Student, User Login Status (students only), Kit Size, Communication History,
   Batch Allocation, Attendance Tracker, Student Tags, Activity Status, Assessment Reports, all limited to class A.
-- [ ] Reports hides In/Out; opening it by URL / API is refused.
-- [ ] Communication History lists only messages this Coach sent.
-- [ ] Messaging: can send to class A, a batch of class A, and individual students / staff of class A; can't choose
+- [x] Reports hides In/Out; opening it by URL / API is refused.
+- [x] Communication History lists only messages this Coach sent.
+- [x] Messaging: can send to class A, a batch of class A, and individual students / staff of class A; can't choose
   Academy; sending to class B or a class-B batch / student is refused.
 Center Manager:
-- [ ] Still sees In/Out for class A, and every Communication History message for class A.
+- [x] Still sees In/Out for class A, and every Communication History message for class A.
 Owner:
-- [ ] Unchanged: all reports, all messages, Academy option available.
+- [x] Unchanged: all reports, all messages, Academy option available.
 Migration:
-- [ ] Existing academy: Coach roles gained Reports: View and Messaging: Manage; a Coach role already set higher is
+- [x] Existing academy: Coach roles gained Reports: View and Messaging: Manage; a Coach role already set higher is
   unchanged.
 
 ---
