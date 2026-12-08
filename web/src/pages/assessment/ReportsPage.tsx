@@ -125,7 +125,11 @@ function Block({ block: b, onHome, busy, onNorms }: {
 }
 
 export function ReportsPage() {
-  const { orgId, centerLabel } = useOrg();
+  const { orgId, access, allCenters, centerLabel } = useOrg();
+  const label = centerLabel.toLowerCase();
+  // Class and cluster roles only get their own classes' reports, so the heading must not promise more.
+  const reach = allCenters ? `all ${plural(label)} and batches`
+    : access.centerId ? `your ${label} and its batches` : `your ${plural(label)} and their batches`;
   const client = useQueryClient();
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
@@ -161,7 +165,7 @@ export function ReportsPage() {
         </IconButton>
         <Box sx={{ flexGrow: 1 }}>
           <PageHeader title="Reports/Leaderboards"
-            subtitle={`View assessment reports & leaderboards for all ${plural(centerLabel).toLowerCase()} and batches`}
+            subtitle={`View assessment reports & leaderboards for ${reach}`}
             actions={(
               <HeaderButton icon={<FileUploadOutlinedIcon />} disabled={exportList.isPending || !list.data?.total}
                 onClick={() => exportList.mutate()}>

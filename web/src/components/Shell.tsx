@@ -31,7 +31,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { OrgProvider, useMyAccess, useOrgIdParam } from '../org/OrgContext';
+import { hasChoice, OrgProvider, useMyAccess, useOrganizations, useOrgIdParam } from '../org/OrgContext';
 import type { AppModule, MyAccess } from '../api/types';
 import { BRAND, buildTheme } from '../theme';
 import { Loading } from '../App';
@@ -210,6 +210,7 @@ function Layout({ access }: { access: MyAccess }) {
   const allowed = (m: AppModule) => rank[access.permissions[m] ?? 'NONE'] >= 1;
   const items = navItems(org.centerLabel || 'Center').filter((i) => !i.built || allowed(i.module));
   const doLogout = () => logout().then(() => navigate('/login'));
+  const academies = useOrganizations().data;
   const unreadQuery = useQuery({
     queryKey: ['messaging-unread', org.id],
     queryFn: () => api.get<{ unreadCount: number }>(`/orgs/${org.id}/messaging/unread-count`),
@@ -300,11 +301,13 @@ function Layout({ access }: { access: MyAccess }) {
         <MenuItem onClick={() => { setMenuEl(null); setMyAttendance(true); }}>
           <ListItemIcon><AccessTimeIcon fontSize="small" /></ListItemIcon>My attendance
         </MenuItem>
-        <MenuItem onClick={() => { setMenuEl(null); navigate('/organizations'); }}>
-          <ListItemIcon><SwapHorizIcon fontSize="small" /></ListItemIcon>
-          Switch academy
-          {access.affiliateCount > 0 && <Chip size="small" label={access.affiliateCount} sx={{ ml: 'auto', height: 20 }} />}
-        </MenuItem>
+        {academies && hasChoice(academies) && (
+          <MenuItem onClick={() => { setMenuEl(null); navigate('/organizations'); }}>
+            <ListItemIcon><SwapHorizIcon fontSize="small" /></ListItemIcon>
+            Switch academy
+            {access.affiliateCount > 0 && <Chip size="small" label={access.affiliateCount} sx={{ ml: 'auto', height: 20 }} />}
+          </MenuItem>
+        )}
         <Divider />
         <MenuItem onClick={() => { setMenuEl(null); doLogout(); }} sx={{ color: 'error.main' }}>
           <ListItemIcon><LogoutIcon fontSize="small" color="error" /></ListItemIcon>Logout
@@ -369,6 +372,8 @@ function AcademyLook({ access, children }: { access: MyAccess; children: ReactEl
 export function Shell() {
   const orgId = useOrgIdParam();
   const { data, isLoading, isError } = useMyAccess(orgId);
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   if (isLoading) return <Loading />;
   if (isError || !data) {
     return (
@@ -376,6 +381,8 @@ export function Shell() {
         <Alert severity="error" action={<Button href="/organizations">Choose academy</Button>}>
           This academy was not found or you do not have access to it.
         </Alert>
+        {/* Someone with one academy is sent straight back to it, so signing out has to be possible from here. */}
+        <Button sx={{ mt: 2 }} startIcon={<LogoutIcon />} onClick={() => logout().then(() => navigate('/login'))}>Logout</Button>
       </Box>
     );
   }

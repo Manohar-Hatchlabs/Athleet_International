@@ -46,7 +46,9 @@ public class DefaultRoles {
         // A Center Manager's work across the classes assigned to each person (a CLUSTER role).
         // Classes, staff changes and roles stay with Manager and above.
         Map<AppModule, AccessLevel> clusterManager = new EnumMap<>(centerManager);
-        Map<AppModule, AccessLevel> coach = perms(VIEW, DASHBOARD, STUDENT);
+        // Reports and messages are limited to their class like everything else a Coach does.
+        Map<AppModule, AccessLevel> coach = perms(VIEW, DASHBOARD, STUDENT, REPORTS);
+        coach.put(MESSAGING, MANAGE);
         coach.put(ASSESSMENT, MANAGE);
         // Lesson plans for their own class; the drill library itself stays with head office.
         coach.put(COACHING_DRILLS, MANAGE);

@@ -8,12 +8,17 @@ export interface ReportInfo {
   slug: string;
   /** The row on the Reports page. */
   label: string;
-  /** Besides REPORTS, the report needs view access to one of these. */
+  /** Besides REPORTS, the report needs view access to one of these (all of them with needsAll). */
   modules?: AppModule[];
+  needsAll?: boolean;
   /** Nothing records this data yet. */
   soon?: boolean;
   /** Set for the table reports. */
-  table?: { title: string; subtitle: string; search: string; filters: FilterKey[] };
+  table?: {
+    title: string; subtitle: string; search: string; filters: FilterKey[];
+    /** For roles without Staff: View, whose report holds less. */
+    subtitleWithoutStaff?: string;
+  };
 }
 
 export interface ReportGroup {
@@ -33,7 +38,7 @@ export const REPORT_GROUPS: ReportGroup[] = [
       },
       {
         slug: 'login-status', label: 'User Login Stats Report', modules: ['STUDENT', 'STAFF'],
-        table: { title: 'User Login Status Report', subtitle: 'View login activity and status of students and staff', search: 'Search', filters: ['class', 'audience', 'role', 'loggedIn'] },
+        table: { title: 'User Login Status Report', subtitle: 'View login activity and status of students and staff', subtitleWithoutStaff: 'View login activity and status of students', search: 'Search', filters: ['class', 'audience', 'role', 'loggedIn'] },
       },
       {
         slug: 'kit-size', label: 'Kit Size Report', modules: ['STUDENT'],
@@ -43,11 +48,11 @@ export const REPORT_GROUPS: ReportGroup[] = [
       { slug: 'renewal', label: 'Renewal Report', soon: true },
       {
         slug: 'communication-history', label: 'Communication History Report', modules: ['MESSAGING'],
-        table: { title: 'Communication History Report', subtitle: 'Messages sent to the academy, classes, batches and people', search: 'Search subject or recipient', filters: ['channel', 'scope', 'range'] },
+        table: { title: 'Communication History Report', subtitle: 'Messages sent to the academy, classes, batches and people', subtitleWithoutStaff: 'Messages you have sent', search: 'Search subject or recipient', filters: ['channel', 'scope', 'range'] },
       },
       { slug: 'survey', label: 'Survey Report', soon: true },
       {
-        slug: 'batch-allocation', label: 'Batch Allocation Report', modules: ['CENTER'],
+        slug: 'batch-allocation', label: 'Batch Allocation Report', modules: ['STUDENT'],
         table: { title: 'Batch Allocation Report', subtitle: 'Training times, coaches and students of each batch', search: 'Search batch', filters: ['class', 'batchStatus'] },
       },
     ],
@@ -57,7 +62,7 @@ export const REPORT_GROUPS: ReportGroup[] = [
     reports: [
       { slug: 'attendance-tracker', label: 'Attendance Tracker', modules: ['ATTENDANCE'] },
       {
-        slug: 'in-out', label: 'In/Out Report', modules: ['ATTENDANCE'],
+        slug: 'in-out', label: 'In/Out Report', modules: ['ATTENDANCE', 'STAFF'], needsAll: true,
         table: { title: 'In/Out Report', subtitle: 'When staff punched in and out', search: 'Search staff', filters: ['class', 'staff', 'shiftStatus', 'range'] },
       },
       { slug: 'session-tracker', label: 'Session Tracker', soon: true },

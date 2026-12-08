@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { AccessLevel, AppModule, MyAccess } from '../api/types';
+import type { AccessLevel, AccessibleOrganization, AppModule, MyAccess } from '../api/types';
 import { formatDate, formatDateTime } from './dates';
 
 interface OrgState {
@@ -28,6 +28,17 @@ export function useMyAccess(orgId: string | undefined) {
     enabled: !!orgId,
   });
 }
+
+/** The academies the signed-in person can open. */
+export function useOrganizations() {
+  return useQuery({ queryKey: ['organizations'], queryFn: () => api.get<AccessibleOrganization[]>('/organizations') });
+}
+
+/** A primary organization with affiliates is a group: one of them, or the group view, has to be picked. */
+export const isGroup = (o: AccessibleOrganization) => o.primary && !!o.affiliates?.length;
+
+/** Whether there is more than one place to go, so choosing (and switching) means anything. */
+export const hasChoice = (orgs: AccessibleOrganization[]) => orgs.length > 1 || orgs.some(isGroup);
 
 export function OrgProvider({ access, children }: { access: MyAccess; children: ReactNode }) {
   const can = (module: AppModule, level: AccessLevel = 'VIEW') =>
